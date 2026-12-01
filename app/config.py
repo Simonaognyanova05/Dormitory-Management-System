@@ -9,8 +9,6 @@ class Settings(BaseSettings):
     app_env: str = "development"
 
     database_url: str
-    # Kept out of `public`, which Supabase exposes through its Data API.
-    db_schema: str = "dorm"
 
     secret_key: str
     session_cookie_name: str = "session"

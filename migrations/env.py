@@ -4,14 +4,12 @@ from alembic import context
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.db import engine
+from app.db import SCHEMA, engine
 from app.models import metadata
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-
-SCHEMA = get_settings().db_schema
 
 
 def include_name(name, type_, parent_names):

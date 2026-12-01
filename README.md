@@ -19,9 +19,7 @@ app/
   config.py        settings from environment / .env
   db.py            engine, Base (schema "dorm"), get_db dependency
   models.py        imports all models for Alembic
-  cli.py           management commands (python -m app.cli seed)
-  worker.py        extraction worker (python -m app.worker)
-  common/          error format, pagination
+  common/          error format, pagination, model helpers
   integrations/    HTTP clients for the other services
     ocr.py           OCR service (ocr-microservice branch)
     ai_evaluation.py motivational letter evaluation (AI-evaluation-of-motivational-letters branch)
@@ -29,7 +27,7 @@ app/
     identity/      registration, login, sessions, roles
     applications/  application lifecycle and history
     documents/     uploads, storage, access checks
-    extraction/    extraction attempts, fields, worker, extractor client
+    extraction/    OCR / letter evaluation jobs and their results
     dormitories/   dormitories, rooms, placements
     notifications/ notifications
     reports/       read-only reports
