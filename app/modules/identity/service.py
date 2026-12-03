@@ -4,10 +4,10 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.common.errors import ApiError, Conflict
+from app.common.errors import ApiError, Conflict, NotFound
 from app.config import get_settings
 from app.modules.identity import rate_limit, repository
-from app.modules.identity.models import User, UserSession
+from app.modules.identity.models import Role, User, UserSession
 from app.modules.identity.schemas import LoginRequest, RegisterRequest
 from app.modules.identity.security import (
     DUMMY_PASSWORD_HASH,
@@ -48,6 +48,33 @@ def register(db: Session, data: RegisterRequest) -> User:
         # Two registrations with the same email at the same moment.
         db.rollback()
         raise Conflict("email_taken", "This email is already registered.") from None
+    return user
+
+
+def create_admin(db: Session, data: RegisterRequest, can_view_medical: bool = False) -> User:
+    """Create an admin account (command line only). Raises 409 if the email is used."""
+    email = data.email.lower()
+    if repository.get_user_by_email(db, email) is not None:
+        raise Conflict("email_taken", "This email is already registered.")
+    user = repository.create_admin(
+        db,
+        email=email,
+        password_hash=hash_password(data.password),
+        full_name=data.full_name.strip(),
+        can_view_medical=can_view_medical,
+    )
+    db.commit()
+    return user
+
+
+def make_admin(db: Session, email: str, can_view_medical: bool = False) -> User:
+    """Turn an existing user into an admin (command line only)."""
+    user = repository.get_user_by_email(db, email)
+    if user is None:
+        raise NotFound("No user with this email.")
+    user.role = Role.ADMIN
+    user.can_view_medical = can_view_medical
+    db.commit()
     return user
 
 

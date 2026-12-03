@@ -33,6 +33,21 @@ def create_student(db: Session, email: str, password_hash: str, full_name: str) 
     return user
 
 
+def create_admin(
+    db: Session, email: str, password_hash: str, full_name: str, can_view_medical: bool
+) -> User:
+    """Add a new admin. Only used from the command line, never from the website."""
+    user = User(
+        email=email,
+        password_hash=password_hash,
+        full_name=full_name,
+        role=Role.ADMIN,
+        can_view_medical=can_view_medical,
+    )
+    db.add(user)
+    return user
+
+
 # Sessions
 
 

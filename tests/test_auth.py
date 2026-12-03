@@ -51,6 +51,12 @@ class InMemoryRepository:
         self.users[user.id] = user
         return user
 
+    def create_admin(self, db, email, password_hash, full_name, can_view_medical):
+        user = self.create_student(db, email, password_hash, full_name)
+        user.role = Role.ADMIN
+        user.can_view_medical = can_view_medical
+        return user
+
     def create_session(self, db, user_id, token_hash, csrf_token, expires_at):
         session = UserSession(
             id=uuid.uuid4(),
@@ -76,6 +82,7 @@ def store(monkeypatch) -> InMemoryRepository:
         "get_user_by_email",
         "get_user_by_id",
         "create_student",
+        "create_admin",
         "create_session",
         "get_session_by_token_hash",
         "delete_session",
@@ -317,3 +324,46 @@ def test_successful_login_resets_email_counter(client):
     for _ in range(4):
         login(client, password="wrong-password")
     assert login(client).status_code == 200
+
+
+# Admin accounts from the command line
+
+
+@pytest.fixture
+def cli(store, monkeypatch):
+    from contextlib import nullcontext
+
+    from app.modules.identity import cli
+
+    monkeypatch.setattr(cli, "SessionLocal", lambda: nullcontext(FakeDb()))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": PASSWORD)
+    return cli
+
+
+def test_cli_create_admin_can_log_in(cli, client, store):
+    assert cli.main(["create-admin", "Boss@Example.com", "The Boss", "--medical"]) == 0
+
+    user = next(iter(store.users.values()))
+    assert (user.email, user.role, user.can_view_medical) == ("boss@example.com", "admin", True)
+    assert user.password_hash.startswith("$argon2id$")
+    assert login(client, email="boss@example.com").json()["user"]["role"] == "admin"
+
+
+def test_cli_make_admin_promotes_existing_student(cli, client, store):
+    register(client)
+
+    assert cli.main(["make-admin", "student@example.com"]) == 0
+    user = next(iter(store.users.values()))
+    assert (user.role, user.can_view_medical) == ("admin", False)
+
+
+def test_cli_reports_errors(cli, client, capsys):
+    assert cli.main(["make-admin", "nobody@example.com"]) == 1
+    register(client)
+    assert cli.main(["create-admin", "student@example.com", "X"]) == 1
+    assert cli.main(["create-admin", "not-an-email", "X"]) == 1
+
+    errors = capsys.readouterr().err
+    assert "No user with this email." in errors
+    assert "already registered" in errors
+    assert "email" in errors
