@@ -231,10 +231,14 @@ See **[RELIABILITY.md](RELIABILITY.md)** for the failure matrix, budgets, retry 
 | `npm test` | Run admission, child-process and AI client tests with local/injected provider responses; no paid AI calls |
 | `npm run test:python` | Run real Python integration tests, including the HTTP pipeline with explicit mock extraction |
 | `npm run check:python` | Check the configured Python process and print a safe preparation summary |
+| `npm run verify` | Run all automated checks, including the full HTTP pipeline with a local provider fixture |
+| `npm run test:e2e` | Run only the full HTTP pipeline tests for both profiles |
 | `npm run evaluate -- --dataset <file> --validate-only` | Validate a 10+ document dataset without provider calls |
 | `npm run evaluate -- --dataset <file> --output-dir <new folder>` | Measure real-provider extraction and write JSON/Markdown reports |
 
 For `test:python`, configure Python in `.env` or `PYTHON_COMMAND`; if neither is set, the tests detect a local `.venv` before falling back to `python`. Production and `check:python` use the configured command directly.
+
+See [TESTING.md](TESTING.md) for setup and the scenario coverage matrix.
 
 ### Early Accuracy and Timing Evaluation
 

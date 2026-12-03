@@ -192,13 +192,15 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 
 ### 13. Test the Essential Scenarios
 
-- [ ] Valid text-based PDF, scanned PDF, JPG, and PNG.
-- [ ] Missing fields, invalid values, and unreadable images.
-- [ ] Incorrect document types and documents that do not match the requested type.
-- [ ] Invalid JSON/Base64, corrupt files, and exceeded limits.
-- [ ] Missing/incorrect service tokens and medical document types, without calling GPT.
-- [ ] GPT and Python errors, retries, and cleanup after failure.
-- [ ] Concurrent requests without mixed results.
+- [x] Valid text-based PDF, scanned PDF, JPG, and PNG through the full pipeline for both profiles.
+- [x] Missing, invalid and uncertain fields, and provider-reported unreadable images.
+- [x] Unsupported declared types and detected document-type mismatches.
+- [x] Invalid JSON/Base64, corrupt files, and exceeded limits.
+- [x] Missing/incorrect service tokens and declared medical types rejected before processing.
+- [x] Provider and Python errors, bounded retries, and cleanup after failure.
+- [x] Concurrent requests without mixed results.
+
+**Verification:** `npm run verify` passed: 104 Node.js regression/contract tests, 5 Python integration tests, 7 full HTTP pipeline tests, and 26 standalone Python tests. The full pipeline uses real Python and a local HTTP provider fixture. See [TESTING.md](TESTING.md) for the coverage matrix. Live recognition quality and the main application workflow are separate checks.
 
 **Done when:** tests verify expected responses, rather than only whether the service starts.
 

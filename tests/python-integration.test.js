@@ -1,19 +1,14 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const fs = require('node:fs');
-const path = require('node:path');
 const { test } = require('node:test');
 const { PDFDocument } = require('pdf-lib');
 const sharp = require('sharp');
-const dotenv = require('dotenv');
+const { pythonCommand } = require('./helpers/python-runtime');
 const { createApp } = require('../src/app');
 const { loadConfig } = require('../src/config/env');
 const { createPythonPreprocessor } = require('../src/services/document-processing/python-preprocessor');
 
-const ROOT = path.resolve(__dirname, '..');
-dotenv.config({ path: path.join(ROOT, '.env'), quiet: true });
-const localPython = path.join(ROOT, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-const config = loadConfig({ ...process.env, SERVICE_TOKEN: 'python-integration-token', PYTHON_COMMAND: process.env.PYTHON_COMMAND || (fs.existsSync(localPython) ? localPython : 'python') });
+const config = loadConfig({ SERVICE_TOKEN: 'python-integration-token', PYTHON_COMMAND: pythonCommand });
 
 function image(color) {
   return sharp({ create: { width: 40, height: 60, channels: 3, background: color } }).png().toBuffer();
@@ -54,7 +49,7 @@ test('real Python input errors are mapped back to the safe API envelope', async 
 });
 
 test('the live HTTP pipeline prepares images and returns explicitly marked mock extraction', async (t) => {
-  const mockConfig = loadConfig({ ...process.env, SERVICE_TOKEN: 'python-integration-token', PYTHON_COMMAND: config.pythonCommand, AI_PROVIDER: 'mock', OPENAI_API_KEY: '', OPENAI_MODEL: '' });
+  const mockConfig = loadConfig({ SERVICE_TOKEN: 'python-integration-token', PYTHON_COMMAND: config.pythonCommand, AI_PROVIDER: 'mock' });
   const server = createApp({ config: mockConfig }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
@@ -73,7 +68,7 @@ test('the live HTTP pipeline prepares images and returns explicitly marked mock 
 });
 
 test('real Python processes concurrent certificate/order requests without mixing their profiles', async (t) => {
-  const mockConfig = loadConfig({ ...process.env, SERVICE_TOKEN: 'python-integration-token', PYTHON_COMMAND: config.pythonCommand, AI_PROVIDER: 'mock', OPENAI_API_KEY: '', OPENAI_MODEL: '' });
+  const mockConfig = loadConfig({ SERVICE_TOKEN: 'python-integration-token', PYTHON_COMMAND: config.pythonCommand, AI_PROVIDER: 'mock' });
   const server = createApp({ config: mockConfig }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
