@@ -31,7 +31,8 @@ async function main() {
   const dataset = await loadDataset(values.dataset, config);
   if (values['validate-only']) {
     const present = dataset.documents.reduce((sum, document) => sum + Object.values(document.expectedFields).filter((value) => value !== null).length, 0);
-    console.log(JSON.stringify({ mode: 'dataset-validation-only', datasetId: dataset.datasetId, documents: dataset.documents.length, fieldSlots: dataset.documents.length * 4, knownPresentFields: present, knownAbsentFields: dataset.documents.length * 4 - present, providerCalls: 0 }, null, 2));
+    const fieldSlots = dataset.documents.reduce((sum, document) => sum + Object.keys(document.expectedFields).length, 0);
+    console.log(JSON.stringify({ mode: 'dataset-validation-only', datasetId: dataset.datasetId, documents: dataset.documents.length, fieldSlots, knownPresentFields: present, knownAbsentFields: fieldSlots - present, providerCalls: 0 }, null, 2));
     return;
   }
   assertEvaluationConfig(config);

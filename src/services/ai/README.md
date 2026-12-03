@@ -96,7 +96,7 @@ The public response includes **`mock_result`**, `status: "partial"`, `requiresMa
 
 `npm test` uses injected responses and a local HTTP provider to test payloads, strict output handling, failures, budgets, and cancellation. `npm run test:python` exercises real Python with the explicitly marked mock client. These tests do not call a paid AI provider.
 
-**Live smoke check:** the synthetically filled certificate matched all four expected values, and the blank version returned four nulls. Corpus-level verification of the 90% accuracy target remains pending.
+**Live checks:** the filled certificate smoke sample matched all four expected values, and the blank version returned four nulls. The [mixed synthetic benchmark](../../../EVALUATION.md) matched 118/120 slots on the tuned run.
 
 The [early evaluator](../../../EVALUATION.md) now provides a 12-document Bulgarian corpus, fixed comparison rules and stage timing reports for that follow-up. It requires real mode and rejects `mock_result`; local provider fixtures test the evaluator only, not recognition quality.
 

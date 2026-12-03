@@ -20,7 +20,7 @@ async function runEvaluation(dataset, config, { processDocument = createDocument
   let abortCode = null;
   for (const document of dataset.documents) {
     const row = {
-      id: document.id, quality: document.quality, fileSha256: document.sha256, pageCount: document.pageCount,
+      id: document.id, documentType: document.documentType, quality: document.quality, fileSha256: document.sha256, pageCount: document.pageCount,
       state: 'not_attempted', resultStatus: null, requiresManualReview: null, errorCode: null,
       retryAfterSeconds: null,
       detectedDocumentType: null, warnings: [],
@@ -72,7 +72,7 @@ async function runEvaluation(dataset, config, { processDocument = createDocument
     if (typeof onProgress === 'function') onProgress({ id: row.id, state: row.state, errorCode: row.errorCode });
   }
   return {
-    schemaVersion: 1, scope: 'early-student-certificate-check', comparisonVersion: 'certificate-v1',
+    schemaVersion: 2, scope: 'document-recognition-check', comparisonVersion: 'document-profiles-v2',
     startedAt, finishedAt: new Date().toISOString(), aborted, abortCode,
     dataset: { datasetId: dataset.datasetId, synthetic: dataset.synthetic, language: dataset.language, documents: dataset.documents.length, manifestSha256: dataset.manifestSha256 },
     provider: { name: config.ai.provider, model: config.ai.model, baseUrl: config.ai.baseUrl, imageDetail: config.ai.imageDetail, temperature: config.ai.temperature ?? null, maxOutputTokens: config.ai.maxOutputTokens, requestTimeoutMs: config.ai.requestTimeoutMs },

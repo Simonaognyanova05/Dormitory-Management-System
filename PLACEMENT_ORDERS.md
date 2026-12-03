@@ -112,7 +112,7 @@ This is prompt-level recognition behavior, not a programmatic guarantee that eve
 
 The monolith matches returned dormitory/room text against its own records. If there is no confirmed match, keep the text available for review rather than guessing a foreign key or creating a room/placement. Capacity checks, eligibility, administrative approval and database writes stay outside OCR. Agreement and live integration with the main application remain pending.
 
-The early evaluation tool in [EVALUATION.md](EVALUATION.md) intentionally still accepts certificate datasets only. It rejects order manifests instead of scoring order values against certificate keys. Mixed-profile quantitative evaluation is a later extension; use the generated order and Postman for the initial live check.
+The mixed benchmark in [EVALUATION.md](EVALUATION.md) scores orders separately from certificates. After tuning, the live provider matched 59/60 fields on 15 synthetic orders.
 
 ## Verification
 

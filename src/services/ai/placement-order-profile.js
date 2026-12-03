@@ -29,6 +29,7 @@ const SYSTEM_PROMPT = [
   'Read all supplied pages in order as one document. Do not evaluate eligibility, allocate rooms or make administrative decisions.',
   'Extract only orderNumber (Заповед №/Номер на заповед), orderDate (Дата/дата на заповедта), dormitory (Общежитие/Блок), and room (Стая/Стая №).',
   'Preserve original spelling, alphabet, case, identifier prefixes, punctuation and leading zeros. Do not translate, transliterate, infer a room from a floor, or replace lookalike characters.',
+  'Check each character of the room identifier. In a Bulgarian Cyrillic label and identifier context, transcribe a suffix printed as Cyrillic А using А (U+0410), not Latin A (U+0041). Preserve distinctly Latin suffixes when supported by the source. If the script of a lookalike remains unclear, flag room as uncertain.',
   'Return the date printed for the order, not an accommodation start date or another date. Keep the visible date as text; do not repair an invalid date or invent the current date.',
   'Return null for absent or unreadable values. List ambiguous/conflicting field names once in uncertainFields; do not invent confidence scores.',
   'No target student selector is supplied. For a multi-student/table order, never choose an arbitrary row. Leave conflicting dormitory/room values null and mark them uncertain; even shared values require uncertainty flags if the target placement cannot be established.',

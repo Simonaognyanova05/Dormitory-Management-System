@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Early certificate evaluation dataset",
+  "title": "OCR evaluation dataset",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "datasetId", "synthetic", "documents"],
@@ -19,9 +19,11 @@
           "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
           "file": {"type": "string", "minLength": 1, "description": "Portable relative path using forward slashes, within the dataset folder; no dot/traversal segments."},
           "mimeType": {"enum": ["application/pdf", "image/jpeg", "image/png"]},
-          "documentType": {"const": "student_certificate"},
+          "documentType": {"enum": ["student_certificate", "placement_order"]},
           "quality": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
-          "expectedFields": {
+          "expectedFields": {"type": "object"}
+        },
+        "else": {"properties": {"expectedFields": {
             "type": "object", "additionalProperties": false,
             "required": ["fullName", "facultyNumber", "specialty", "yearOfStudy"],
             "properties": {
@@ -30,8 +32,18 @@
               "specialty": {"type": ["string", "null"], "minLength": 1},
               "yearOfStudy": {"type": ["integer", "null"], "description": "Canonical factual annotation; source out-of-range values can be scored independently of application validation."}
             }
+        }}},
+        "if": {"properties": {"documentType": {"const": "placement_order"}}},
+        "then": {"properties": {"expectedFields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["orderNumber", "orderDate", "dormitory", "room"],
+          "properties": {
+            "orderNumber": {"type": ["string", "null"], "minLength": 1},
+            "orderDate": {"type": ["string", "null"], "format": "date"},
+            "dormitory": {"type": ["string", "null"], "minLength": 1},
+            "room": {"type": ["string", "null"], "minLength": 1}
           }
-        }
+        }}}
       }
     }
   }

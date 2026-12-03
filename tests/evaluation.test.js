@@ -17,7 +17,8 @@ const execute = promisify(execFile);
 const ROOT = path.resolve(__dirname, '..');
 function expected(index = 1) { return { fullName: `Тестов Студент ${index}`, facultyNumber: `00012${String(index).padStart(4, '0')}`, specialty: 'Информатика', yearOfStudy: 2 }; }
 function result(document, overrides = {}) {
-  return { documentId: document.id, documentType: 'student_certificate', detectedDocumentType: 'student_certificate', status: 'completed', fields: { ...document.expectedFields }, fieldIssues: [], warnings: [], requiresManualReview: false, ...overrides };
+  const documentType = document.documentType || 'student_certificate';
+  return { documentId: document.id, documentType, detectedDocumentType: documentType, status: 'completed', fields: { ...document.expectedFields }, fieldIssues: [], warnings: [], requiresManualReview: false, ...overrides };
 }
 function manifest() {
   return { schemaVersion: 1, datasetId: 'test-only-fixture', synthetic: true, language: 'bg', documents: Array.from({ length: 10 }, (_, index) => ({ id: `cert-${index}`, file: `cert-${index}.png`, mimeType: 'image/png', documentType: 'student_certificate', quality: index % 2 ? 'clean' : 'skewed', expectedFields: expected(index) })) };
@@ -189,6 +190,27 @@ test('public-result shape errors cannot become successful field measurements', (
   const document = { id: 'id', documentType: 'student_certificate', expectedFields: expected() };
   assert.throws(() => validateResult(result(document, { fields: { ...expected(), yearOfStudy: '2' } }), document), /invalid field types/);
   assert.throws(() => validateResult(result(document, { requiresManualReview: true }), document), /inconsistent review/);
+});
+
+test('a mixed run validates order dates and reports each profile against its own field denominator', async (t) => {
+  const { filename, data } = await fixture(t);
+  const order = data.documents[0];
+  order.documentType = 'placement_order';
+  order.expectedFields = { orderNumber: 'РД-001/2026', orderDate: '2026-02-31', dormitory: '01', room: '012А' };
+  assert.throws(() => validateManifest(data), /valid Gregorian dates/);
+  order.expectedFields.orderDate = '2026-11-03';
+  await fs.writeFile(filename, JSON.stringify(data));
+  const dataset = await loadDataset(filename, config());
+  const report = await runEvaluation(dataset, config(), { processDocument: async ({ documentId }) => {
+    const document = dataset.documents.find(({ id }) => id === documentId);
+    return result(document, document.documentType === 'placement_order'
+      ? { fields: { ...document.expectedFields, dormitory: '1' } } : {});
+  } });
+  assert.equal(report.summary.fields.correct, 39);
+  assert.equal(report.summary.byType.placement_order.fields.correct, 3);
+  assert.equal(report.summary.byType.student_certificate.fields.total, 36);
+  assert.equal(report.summary.byField.dormitory.total, 1);
+  assert.equal(report.summary.byField.fullName.total, 9);
 });
 
 test('timing observation reports both successes and failures without changing public results', async () => {

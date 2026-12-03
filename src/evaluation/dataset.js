@@ -2,7 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { isUtf8 } = require('node:buffer');
-const { FIELD_NAMES } = require('../services/ai/certificate-profile');
+const { ENABLED_DOCUMENT_TYPES } = require('../config/document-types');
+const { getDocumentProfile } = require('../services/ai/document-profiles');
 const { inspectDocumentFile } = require('../validators/document-file');
 
 class EvaluationError extends Error {
@@ -24,7 +25,7 @@ function exactKeys(value, keys) {
 function canonicalValue(field, value) {
   if (typeof value !== 'string') return value;
   const text = value.normalize('NFC').trim();
-  return field === 'facultyNumber' ? text : text.replace(/\s+/gu, ' ');
+  return ['facultyNumber', 'orderDate'].includes(field) ? text : text.replace(/\s+/gu, ' ');
 }
 
 function sha256(bytes) {
@@ -58,21 +59,29 @@ function validateManifest(value) {
   const ids = new Set();
   let presentFields = 0;
   for (const item of value.documents) {
+    const profile = ENABLED_DOCUMENT_TYPES.includes(item?.documentType) ? getDocumentProfile(item.documentType) : null;
     if (!exactKeys(item, ['id', 'file', 'mimeType', 'documentType', 'quality', 'expectedFields'])
       || typeof item.id !== 'string' || item.id.trim() !== item.id || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(item.id) || ids.has(item.id)
-      || item.documentType !== 'student_certificate' || !['application/pdf', 'image/png', 'image/jpeg'].includes(item.mimeType)
+      || !profile || !['application/pdf', 'image/png', 'image/jpeg'].includes(item.mimeType)
       || typeof item.quality !== 'string' || item.quality.trim() !== item.quality || !/^[A-Za-z0-9_-]{1,64}$/.test(item.quality)
       || typeof item.file !== 'string' || !item.file || path.isAbsolute(item.file)
       || /[:\\]/.test(item.file) || item.file.split('/').some((part) => !part || part === '..' || part === '.')
-      || !exactKeys(item.expectedFields, FIELD_NAMES)) {
-      throw new EvaluationError('Each document needs a unique ID, relative file path, supported certificate type, quality label and all four expected fields.');
+      || !exactKeys(item.expectedFields, profile.fieldNames)) {
+      throw new EvaluationError('Each document needs a unique ID, relative file path, supported document type, quality label and the expected fields for its profile.');
     }
     ids.add(item.id);
-    for (const field of FIELD_NAMES) {
+    for (const field of profile.fieldNames) {
       const candidate = item.expectedFields[field];
       if (candidate === null) continue;
-      if (field === 'yearOfStudy' ? !Number.isSafeInteger(candidate) : typeof candidate !== 'string' || !canonicalValue(field, candidate)) {
+      if (profile.integerFields.includes(field) ? !Number.isSafeInteger(candidate) : typeof candidate !== 'string' || !canonicalValue(field, candidate)) {
         throw new EvaluationError('Expected fields must use strings, a safe integer year, or explicit null for absent values.');
+      }
+      if (field === 'orderDate') {
+        const date = new Date(`${candidate}T00:00:00Z`);
+        if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(candidate) || candidate.startsWith('0000')
+          || !Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== candidate) {
+          throw new EvaluationError('Expected order dates must be valid Gregorian dates in YYYY-MM-DD format or null.');
+        }
       }
       presentFields += 1;
     }
@@ -101,7 +110,7 @@ async function loadDataset(filename, config) {
     catch { throw new EvaluationError(`Dataset document ${item.id} fails file or limit checks.`); }
     documents.push({
       ...item, filePath, sha256: hash, sizeBytes: content.length, pageCount: metadata.pageCount,
-      expectedFields: Object.fromEntries(FIELD_NAMES.map((field) => [field, canonicalValue(field, item.expectedFields[field])])),
+      expectedFields: Object.fromEntries(getDocumentProfile(item.documentType).fieldNames.map((field) => [field, canonicalValue(field, item.expectedFields[field])])),
     });
   }
   return {

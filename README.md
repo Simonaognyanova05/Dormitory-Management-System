@@ -259,7 +259,7 @@ npm run evaluate -- --dataset tmp/benchmark-certificates/dataset.json --output-d
 
 This uses the actual admission/Python/AI/field-validation code sequentially and can incur provider charges. Mock mode/results are rejected for measurement. Reports compare returned values with ground truth and record per-field errors, preprocessing/AI/validation/overall times, median/p95, failures and coverage. A completed extraction is not automatically a correct value match.
 
-See **[EVALUATION.md](EVALUATION.md)** for comparison/null rules, timing boundaries, report contents, interruption, and adding real layouts. Tooling and corpus validation are verified; real-provider accuracy/timing measurements are still pending. This early certificate-only set does not replace final 30-document acceptance.
+For the mixed benchmark, generate with `python/generate_benchmark_dataset.py --mixed` and use `tmp/benchmark-mixed/dataset.json`. The recorded live run matched **118/120 fields**, with **30/30** synthetic documents processed within 15 seconds. See [EVALUATION.md](EVALUATION.md) for per-type results, reproducible commands, and timing boundaries.
 
 ### Project Structure
 
@@ -378,4 +378,4 @@ The teammate responsible for the main application owns FastAPI/React integration
 
 ## Next Step
 
-The next OCR development step is task 15: extend accuracy and performance evaluation to both document types. The live certificate smoke check passed; the initial corpus measurements in [EVALUATION.md](EVALUATION.md) remain pending.
+The mixed accuracy/performance run is documented in [EVALUATION.md](EVALUATION.md). The next required step is task 17, preparing the final documentation and demonstration; the additional document types in task 16 are optional.

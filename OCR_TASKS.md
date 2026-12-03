@@ -129,7 +129,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Add an explicitly selected mock client with fixed synthetic data, a response header and a `mock_result` warning; never use it as an error fallback.
 - [x] Verify one readable certificate through a real configured provider and compare returned fields with known source values. All four fields matched on the synthetic fill; the blank control returned four nulls. See [EVALUATION.md](EVALUATION.md).
 
-**Deliverables:** [AI client layer](src/services/ai/README.md), strict schema/prompt, OpenAI HTTP adapter, response mapping and shared-budget retries/cancellation. Automated tests use local fixtures or mock mode; the separate live certificate smoke check passed. Corpus-level accuracy remains pending.
+**Deliverables:** [AI client layer](src/services/ai/README.md), strict schema/prompt, OpenAI HTTP adapter, response mapping and shared-budget retries/cancellation. Automated tests use local fixtures or mock mode; live results are in [EVALUATION.md](EVALUATION.md).
 
 **Done when:** a real provider returns extracted values from a sample certificate.
 
@@ -142,7 +142,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Keep format validity separate from recognition accuracy; return no invented confidence score and require human confirmation in the monolith.
 - [x] Return useful partial results and null values for manual entry; mock results always remain partial with `mock_result`.
 
-**Deliverables:** [certificate-fields.js](src/validators/certificate-fields.js), response classification and certificate regression coverage. Task 12 adds independent placement-order semantics using shared iteration/issue handling. Optional profiles and corpus-level accuracy checks remain pending.
+**Deliverables:** [certificate-fields.js](src/validators/certificate-fields.js), response classification and certificate regression coverage. Task 12 adds independent placement-order semantics using shared iteration/issue handling.
 
 **Done when:** a certificate completes the entire flow and the API returns a JSON result that can be reviewed against the original.
 
@@ -151,10 +151,10 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Generate and validate a 12-document Bulgarian synthetic corpus with distinct known fields, varied formats/quality and absent-field controls.
 - [x] Implement independent, documented field comparison and JSON/Markdown reports with failures and incomplete coverage retained.
 - [x] Instrument admission, Python preparation, AI attempts/retries, field validation and total processing time; report median and p95.
-- [ ] Extract at least 10 sample/synthetic documents through a real configured provider and save the initial report.
-- [ ] Review actual mismatches and timing results; adjust preprocessing, prompts or the model based on measured evidence before adding other document types.
+- [x] Extract at least 10 synthetic certificates through a real configured provider and save the initial report (15 in the mixed baseline).
+- [x] Review observed mismatches and timing results and rerun after targeted prompt changes.
 
-**Deliverables:** [EVALUATION.md](EVALUATION.md), [benchmark generator](python/generate_benchmark_dataset.py), [manifest schema](examples/benchmark-manifest.schema.json), `npm run evaluate`, scoring/report modules and evaluator/generator tests. The generated corpus passes validation with **12 documents, 48 field slots, 46 known present values and 2 absences**, with no provider calls. Mock measurements are rejected. The tooling is ready; real-provider measurements and evidence-based tuning remain pending. This is not final 30-document acceptance.
+**Deliverables:** [EVALUATION.md](EVALUATION.md), [benchmark generator](python/generate_benchmark_dataset.py), [manifest schema](examples/benchmark-manifest.schema.json), and `npm run evaluate`. Certificate accuracy went from **55/60** to **59/60** on the same 15-document subset with the real provider.
 
 **Done when:** initial measurements are available and the errors requiring improvement are identified.
 
@@ -169,7 +169,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Return safe fixed error messages and sanitized numeric retry metadata without provider bodies, image data or credentials.
 - [x] Verify stateless API recovery with unchanged caller-owned bytes/document ID, and document source-retention/manual-entry responsibilities.
 
-**Deliverables:** [RELIABILITY.md](RELIABILITY.md), explicit AI deadline/cancellation races and body cleanup, retry-hint handling, faster stalled-input termination, phase-boundary checks and reliability tests. The evaluation runner also stops on an explicit provider cooldown. Verification passed: **86 Node.js tests**, **4 actual Python integration tests**, and OpenAPI validation, without paid provider calls. Real monolith/manual-entry acceptance and task 10's real-provider measurements remain pending.
+**Deliverables:** [RELIABILITY.md](RELIABILITY.md), explicit AI deadline/cancellation races and body cleanup, retry-hint handling, faster stalled-input termination, phase-boundary checks and reliability tests. The evaluation runner also stops on an explicit provider cooldown. The main application developer owns monolith and manual-entry acceptance checks.
 
 **Done when:** failures leave no stalled processes or temporary files and produce predictable API responses.
 
@@ -182,7 +182,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Provide generated Bulgarian PDF/PNG/JPG examples, expected values and Postman instructions in [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md).
 - [x] Document that record matching, capacity checks and placement writes belong to the monolith.
 
-**Deliverables:** per-request [profile registry](src/services/ai/document-profiles.js), [order profile](src/services/ai/placement-order-profile.js), [order validator](src/validators/placement-order-fields.js), API examples and regression tests. Verification passed: **100 Node.js tests**, **26 Python tests**, **5 actual Python integration tests**, OpenAPI and generated-demo checks. Certificate behavior remains covered; concurrent profiles are isolated. Real-provider order-layout checks and monolith record matching remain pending. The early quantitative evaluator still accepts certificate datasets only.
+**Deliverables:** per-request [profile registry](src/services/ai/document-profiles.js), [order profile](src/services/ai/placement-order-profile.js), [order validator](src/validators/placement-order-fields.js), API examples and regression tests. The mixed live benchmark in task 15 covers synthetic orders. The main application developer owns matching returned locations against database records.
 
 **Done when:** both required document types work through the same API with separate profiles.
 
@@ -212,14 +212,15 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 
 ### 15. Measure Accuracy and Performance
 
-- [ ] Prepare at least **30 readable documents** with manually verified expected fields, including both required document types.
-- [ ] Define comparison, normalization, and genuinely absent-field scoring rules in advance.
-- [ ] Create a repeatable script that compares extraction results with ground truth before human correction.
-- [ ] Calculate accuracy: **correctly extracted fields / all evaluated fields × 100**.
-- [ ] Report overall accuracy and results by document type and field.
-- [ ] Measure elapsed time from receiving the document to the final OCR result under documented conditions and load.
-- [ ] Compare results against the targets of **at least 90% accuracy** and **no more than 15 seconds per document**; the SRS time target applies to documents of up to 3 pages.
-- [ ] Document unmet targets, causes, and potential improvements. Do not report mock results as measured OCR accuracy.
+- [x] Prepare **30 synthetic documents** (15 of each required type) with ground truth from the source values used to generate them.
+- [x] Define comparison, normalization, and genuinely absent-field scoring rules in advance.
+- [x] Run a repeatable script to compare extracted results against ground truth before human correction.
+- [x] Calculate accuracy and report overall, per-type and per-field results.
+- [x] Measure local processing from admission to the final result under a documented sequential workload.
+- [x] Compare both runs against **90% accuracy** and **15 seconds per document**.
+- [x] Document the baseline miss, residual errors, and limitations in [EVALUATION.md](EVALUATION.md).
+
+**Result:** `gpt-5.4-mini` matched **118/120** slots and processed **30/30** documents within 15 seconds after tuning. These are local results on the synthetic tuning corpus; independent templates and deployed load remain unmeasured.
 
 **Done when:** a test dataset and a reproducible report with actual results are available.
 

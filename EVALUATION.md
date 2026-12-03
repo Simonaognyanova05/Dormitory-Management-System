@@ -1,20 +1,34 @@
 # Early OCR Accuracy and Timing Check
 
-Task 10 adds a repeatable **certificate-only** evaluation runner, a generated Bulgarian dataset, and JSON/Markdown reports. It reuses the actual admission validators and Python → AI → field-validation pipeline.
+The evaluator supports both `student_certificate` and `placement_order` and runs the actual admission → Python → AI → field-validation pipeline. It writes JSON and Markdown reports with overall, per-type and per-field outcomes.
 
-The service now also supports placement orders, but this early evaluator intentionally still rejects order manifests. Mixed-profile scoring is a later extension; see [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md) for order-specific live checks and generated source files.
+## Live results — 3 December 2026
 
-**Current evidence:** the 12-document generated corpus passes file/annotation validation. A separate live-provider smoke check used one certificate layout: the synthetic fill returned `completed` with 4/4 expected fields (5.61 s), and the blank control returned `partial` with all four fields `null` and marked `missing` (3.88 s). These timings cover the processor after file admission. The corpus-level measurement remains pending.
+Two sequential runs with `gpt-5.4-mini` used the same `bg-ocr-mixed-v1` manifest and source files: 15 synthetic Bulgarian certificates and 15 synthetic Bulgarian placement orders. Each run evaluated 120 field slots (116 present, four deliberately absent). Node.js v20.9.0, local Windows machine, one document at a time.
+
+| Metric | Baseline | After prompt changes |
+| --- | ---: | ---: |
+| Overall field match | 109/120 (90.83%) | 118/120 (98.33%) |
+| Present fields only | 105/116 (90.52%) | 114/116 (98.28%) |
+| Certificates | 55/60 (91.67%) | 59/60 (98.33%) |
+| Orders | 54/60 (90.00%) | 59/60 (98.33%) |
+| Correctly absent fields | 4/4 | 4/4 |
+| Successfully processed within 15 s | 29/30 | 30/30 |
+| End-to-end processing median / p95 / max | 5.38 / 10.53 / 15.47 s | 4.48 / 7.02 / 7.22 s |
+
+The baseline missed the per-document latency target on one scanned certificate. The second run met both targets on this corpus. Its per-field results were 14/15 for `fullName` and `room`, and 15/15 each for `facultyNumber`, `specialty`, `yearOfStudy`, `orderNumber`, `orderDate` and `dormitory`. The remaining errors were a single omitted letter in a surname and a Latin `A` instead of Cyrillic `А` in a noisy room image. Prompt changes addressed distinguishing the suffix script, keeping all identifier characters and handling course ordinals written in Bulgarian. This was a rerun of the tuning corpus, so a held-out set of new layouts is the next useful accuracy check. The observed timing improvement is not attributed to the prompt: Python preparation accounted for most of the difference.
+
+Machine-local reports: `tmp/mixed-evaluation-001/report.md` and `tmp/mixed-evaluation-002/report.md` (with corresponding JSON). Manifest SHA-256: `aa78f6831e2a791fc18b17912aee1ff5928e532d5104e534fa55b19516711967`. The synthetic dataset is suitable for the local task-15 check; these results do not establish recognition quality on unseen university templates or deployed HTTP latency.
 
 ## 1. Generate the Initial Corpus
 
 From the repository root in Windows PowerShell, after installing `python/requirements.txt`:
 
 ```powershell
-.\.venv\Scripts\python.exe python/generate_benchmark_dataset.py
+.\.venv\Scripts\python.exe python/generate_benchmark_dataset.py --mixed
 ```
 
-This creates `tmp/benchmark-certificates/dataset.json` and **12 different synthetic certificates**, using a bundled font with Bulgarian glyphs:
+This creates `tmp/benchmark-mixed/dataset.json` and **30 synthetic documents**. Omitting `--mixed` still generates the original 12-certificate early corpus. Examples of the shared variants:
 
 | Quality label | Input |
 | --- | --- |
@@ -31,14 +45,14 @@ This creates `tmp/benchmark-certificates/dataset.json` and **12 different synthe
 | `missing_specialty` | Genuinely absent specialty |
 | `missing_year` | Genuinely absent course, with an academic-year distractor |
 
-Each document has distinct known values, including leading-zero identifiers. There are **48 field slots: 46 present and 2 absent**. Generated files are clearly labeled synthetic; they do not represent official university templates or a representative final test set. The variants are correlated examples for an early check.
+Each document has known values, including leading-zero identifiers. The mixed corpus also includes orders with a different placement start date, missing rooms and missing order dates. Generated files are clearly labeled synthetic; variants share some layouts.
 
 Existing files are never overwritten. For another set, use `--output-dir tmp/benchmark-certificates-2`. Keep the original generated files when comparing runs: source SHA-256 hashes are recorded, and regenerated PDF metadata may change file hashes.
 
 ## 2. Validate Without Any Provider Calls
 
 ```powershell
-npm run evaluate -- --dataset tmp/benchmark-certificates/dataset.json --validate-only
+npm run evaluate -- --dataset tmp/benchmark-mixed/dataset.json --validate-only
 ```
 
 This works with `AI_PROVIDER=mock` and without AI/Python credentials. It checks the manifest, at least 10 samples, field types, relative paths, unique IDs/content hashes, real file formats, byte/pixel/page limits, and expected values. It prints dataset counts with `providerCalls: 0`; it does **not** generate an accuracy result.
@@ -63,10 +77,10 @@ Use `.venv/bin/python` on Linux/macOS. Select a supported vision/strict-schema m
 Run the corpus explicitly:
 
 ```powershell
-npm run evaluate -- --dataset tmp/benchmark-certificates/dataset.json --output-dir tmp/early-evaluation-001
+npm run evaluate -- --dataset tmp/benchmark-mixed/dataset.json --output-dir tmp/mixed-evaluation-next
 ```
 
-This makes real provider requests and can incur API charges: one request per document, with at most one internal provider retry, so up to 24 calls for this corpus. Documents are processed **sequentially**. No HTTP server or service token is required because the runner invokes the same validators and processor in-process.
+This makes real provider requests and can incur API charges: one request per document, with at most one internal provider retry, so up to 60 calls for the mixed corpus. Documents are processed **sequentially**. No HTTP server or service token is required because the runner invokes the same validators and processor in-process.
 
 `AI_PROVIDER=mock` is rejected for measurement. A response marked `mock_result` also aborts evaluation rather than producing a fake recognition score. Automated fixture-provider tests verify the tool only; they are not recognition measurements.
 
@@ -81,12 +95,12 @@ Existing output directories are refused before provider calls. By default, repor
 
 Default datasets/reports are under the ignored `tmp/` directory. For reproducibility, retain the dataset, source hashes, report and application revision together. The report records Node/platform/CPU and provider settings; record Python/library versions and unusual system load alongside it when comparing different environments.
 
-## 5. Comparison Rules — `certificate-v1`
+## 5. Comparison Rules — `document-profiles-v2`
 
 Define ground truth **before** running extraction; score returned fields before human correction.
 
-- Compare only `fullName`, `facultyNumber`, `specialty`, `yearOfStudy`.
-- Strings use Unicode NFC and surrounding trim. Names/specialties additionally collapse internal whitespace. Faculty-number internal spaces/separators are not removed.
+- Compare the selected profile: `fullName`, `facultyNumber`, `specialty`, `yearOfStudy` for certificates; `orderNumber`, `orderDate`, `dormitory`, `room` for orders. Expected order dates use valid `YYYY-MM-DD` strings or `null`.
+- Strings use Unicode NFC and surrounding trim. Names, specialties and order identifiers/locations also collapse internal whitespace. Faculty-number internal spaces/separators are not removed.
 - Case, spelling, accents, alphabet, leading zeros and JSON field types remain significant. Do not replace `O`/`0`, Cyrillic `З`/`3`, or otherwise repair predictions during scoring.
 - The expected year is an integer or `null`, never the string `"2"` or `"II"`; a visible Roman course has canonical numeric ground truth. No semester/academic-year inference is allowed.
 - Explicit `null` means the source field is genuinely absent. Empty strings are rejected as ambiguous annotations.
@@ -118,7 +132,7 @@ Source-file reads, local Base64 encoding, manifest validation, scoring/report wr
 
 Timing summaries include mean, median, min/max and **nearest-rank p95** (`sorted[ceil(0.95*n)-1]`). All attempted cases with an available processing duration, including failures, contribute to the overall distribution; successful-only timings are also available. A source read failure before processing has no duration and aborts the corpus check. A quick failure is not counted as a successfully processed document within 15 seconds.
 
-The early indicators compare all-field accuracy with **90%** and successful completion with **15 seconds per document**. Reports show individual indicators rather than declaring overall project acceptance. Interrupted/configuration-aborted runs leave target indicators unassessed. Fewer than 30 documents, only one supported document type, correlated synthetic variants and no human-reviewed real corpus mean **final acceptance is not assessed** by this tool.
+Reports compare all-field accuracy with **90%** and successful completion with **15 seconds per document** and indicate whether at least 30 documents covered both profiles. Interrupted/configuration-aborted runs leave target indicators unassessed. Final project acceptance is outside this tool's in-process measurement boundary.
 
 ## 7. Failures and Interruption
 
@@ -137,7 +151,7 @@ Copy anonymized certificates or forms filled with synthetic values into a datase
 
 After a real run, inspect wrong fields and review issues by quality group. Change one preprocessing/prompt/model setting at a time, rerun the **same hashed inputs** into a new output directory, and compare accuracy and p95 rather than optimizing a single successful example. Record both improvements and regressions.
 
-**Still pending for task 10:** a real-provider run over at least 10 documents, initial measured results, and decisions based on the observed errors. Generating/validating the corpus and passing unit tests do not establish OCR accuracy or completion of that acceptance criterion.
+The certificate subset of the baseline also covers the task-10 early measurement. The mixed results and prompt changes above record the follow-up.
 
 ## Tests
 
