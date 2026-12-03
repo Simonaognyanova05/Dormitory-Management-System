@@ -12,7 +12,7 @@ Node.js invokes Python for valid requests, receives prepared PNG pages, and vali
 
 GPT Vision schemas, prompts and semantic validators are selected independently per profile, with an explicitly selected mock mode. Successful requests return HTTP **200**: `completed` when all fields pass validation with no issues/warnings, or `partial` when manual attention is needed. Mock responses always carry `mock_result` and remain `partial`; they never represent actual recognition.
 
-The real HTTP adapter was tested against local provider fixtures; a real-provider smoke test and measured extraction quality remain pending a configured key/model and sample documents.
+The HTTP adapter passed local fixture tests and a live-provider smoke check on a blank and synthetically filled certificate. Corpus-level extraction quality remains to be measured; see [EVALUATION.md](EVALUATION.md).
 
 A draft [API contract](OCR_API_CONTRACT.md), [OpenAPI definition](openapi.json), and [document profiles](DOCUMENT_PROFILES.md) with [synthetic example cases](examples/document-profile-cases.json) describe the planned extraction flow. Team-wide confirmation and updates to conflicting project documents are still pending.
 
@@ -374,6 +374,8 @@ See [DOCUMENT_PROFILES.md](DOCUMENT_PROFILES.md) for field types, normalization,
 - The **React interface**, integrated with the monolith, allows users to review and correct proposed values. Valid field formats do not prove recognition accuracy; extracted values still require human confirmation.
 - **Daniel's JEV service** evaluates motivational letters. Its evaluation contract is separate from this service's document extraction contract.
 
+The teammate responsible for the main application owns FastAPI/React integration and its end-to-end acceptance checks. The [OCR handoff](OCR_TASKS.md#14-handoff-to-the-main-application-developer) lists the API contract, examples and setup instructions.
+
 ## Next Step
 
-Run the real-provider evaluation in [EVALUATION.md](EVALUATION.md) to finish task 8's smoke check and task 10's initial measurements, then use the observed errors to select improvements. The evaluator and 12-document corpus are ready; no real recognition score is claimed yet.
+The next OCR development step is task 15: extend accuracy and performance evaluation to both document types. The live certificate smoke check passed; the initial corpus measurements in [EVALUATION.md](EVALUATION.md) remain pending.

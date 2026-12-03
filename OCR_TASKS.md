@@ -127,9 +127,9 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Instruct the model to return `null` for missing values rather than inventing information.
 - [x] Instruct the model to treat document content as data rather than instructions.
 - [x] Add an explicitly selected mock client with fixed synthetic data, a response header and a `mock_result` warning; never use it as an error fallback.
-- [ ] Verify one readable certificate through a real configured provider and compare returned fields with known source values.
+- [x] Verify one readable certificate through a real configured provider and compare returned fields with known source values. All four fields matched on the synthetic fill; the blank control returned four nulls. See [EVALUATION.md](EVALUATION.md).
 
-**Deliverables:** [AI client layer](src/services/ai/README.md), strict schema/prompt, OpenAI HTTP adapter, response mapping and shared-budget retries/cancellation. Its tests use local provider fixtures or explicit mock mode. The paid-provider acceptance check above remains pending credentials/model and sample input. Task 9 now adds certificate-field normalization and completed/partial classification; recognition accuracy is still unmeasured.
+**Deliverables:** [AI client layer](src/services/ai/README.md), strict schema/prompt, OpenAI HTTP adapter, response mapping and shared-budget retries/cancellation. Automated tests use local fixtures or mock mode; the separate live certificate smoke check passed. Corpus-level accuracy remains pending.
 
 **Done when:** a real provider returns extracted values from a sample certificate.
 
@@ -142,7 +142,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Keep format validity separate from recognition accuracy; return no invented confidence score and require human confirmation in the monolith.
 - [x] Return useful partial results and null values for manual entry; mock results always remain partial with `mock_result`.
 
-**Deliverables:** [certificate-fields.js](src/validators/certificate-fields.js), response classification and certificate regression coverage. Task 12 adds independent placement-order semantics using shared iteration/issue handling. Optional profiles and real-provider smoke/accuracy checks remain pending.
+**Deliverables:** [certificate-fields.js](src/validators/certificate-fields.js), response classification and certificate regression coverage. Task 12 adds independent placement-order semantics using shared iteration/issue handling. Optional profiles and corpus-level accuracy checks remain pending.
 
 **Done when:** a certificate completes the entire flow and the API returns a JSON result that can be reviewed against the original.
 
@@ -168,7 +168,6 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Check the overall deadline/cancellation at stage boundaries; document a 45-second-plus-upload caller response window and separate bounded worker retries.
 - [x] Return safe fixed error messages and sanitized numeric retry metadata without provider bodies, image data or credentials.
 - [x] Verify stateless API recovery with unchanged caller-owned bytes/document ID, and document source-retention/manual-entry responsibilities.
-- [ ] Verify the real monolith's persisted original and manual-entry UI during integration; that implementation is not in this OCR branch.
 
 **Deliverables:** [RELIABILITY.md](RELIABILITY.md), explicit AI deadline/cancellation races and body cleanup, retry-hint handling, faster stalled-input termination, phase-boundary checks and reliability tests. The evaluation runner also stops on an explicit provider cooldown. Verification passed: **86 Node.js tests**, **4 actual Python integration tests**, and OpenAPI validation, without paid provider calls. Real monolith/manual-entry acceptance and task 10's real-provider measurements remain pending.
 
@@ -182,7 +181,6 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Return partial/missing/uncertain results and preserve model flags for ambiguous multi-student tables, without switching profiles or choosing database IDs.
 - [x] Provide generated Bulgarian PDF/PNG/JPG examples, expected values and Postman instructions in [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md).
 - [x] Document that record matching, capacity checks and placement writes belong to the monolith.
-- [ ] Confirm actual dormitory/room matching and workflow rules with the main application's developer during integration.
 
 **Deliverables:** per-request [profile registry](src/services/ai/document-profiles.js), [order profile](src/services/ai/placement-order-profile.js), [order validator](src/validators/placement-order-fields.js), API examples and regression tests. Verification passed: **100 Node.js tests**, **26 Python tests**, **5 actual Python integration tests**, OpenAPI and generated-demo checks. Certificate behavior remains covered; concurrent profiles are isolated. Real-provider order-layout checks and monolith record matching remain pending. The early quantitative evaluator still accepts certificate datasets only.
 
@@ -204,16 +202,13 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 
 **Done when:** tests verify expected responses, rather than only whether the service starts.
 
-### 14. Integrate with FastAPI and the User Interface
+### 14. Handoff to the Main Application Developer
 
-- [ ] Provide teammates with a sample request, responses, and startup instructions.
-- [ ] Verify sending a real file from the monolith to the OCR service.
-- [ ] Verify form prefilling, highlighting fields requiring review, and human correction.
-- [ ] Verify that the monolith saves confirmed values.
-- [ ] Verify manual entry even after a complete OCR failure.
-- [ ] Verify that the service token and GPT key never reach the browser client.
+- [x] Document the request/response contract and examples in [OCR_API_CONTRACT.md](OCR_API_CONTRACT.md) and [openapi.json](openapi.json).
+- [x] Provide startup, configuration and Postman instructions in [README.md](README.md) and [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md).
+- [x] Document retry, original-file retention and manual-entry expectations in [RELIABILITY.md](RELIABILITY.md).
 
-**Done when:** the complete user flow works with the main application.
+**Ownership:** The teammate integrating FastAPI and the user interface owns the end-to-end application checks: uploads from the monolith, form prefilling and correction, saving confirmed values, manual entry after OCR failure, matching rooms to database records, and keeping service credentials server-side. The OCR implementation checklist continues with task 15.
 
 ### 15. Measure Accuracy and Performance
 

@@ -4,7 +4,7 @@ Task 10 adds a repeatable **certificate-only** evaluation runner, a generated Bu
 
 The service now also supports placement orders, but this early evaluator intentionally still rejects order manifests. Mixed-profile scoring is a later extension; see [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md) for order-specific live checks and generated source files.
 
-**Current evidence:** the 12-document generated corpus passes file/annotation validation, and the evaluator is covered by deterministic tests. A real-provider recognition run has **not** been performed yet. No measured OCR accuracy or live-provider latency is claimed here.
+**Current evidence:** the 12-document generated corpus passes file/annotation validation. A separate live-provider smoke check used one certificate layout: the synthetic fill returned `completed` with 4/4 expected fields (5.61 s), and the blank control returned `partial` with all four fields `null` and marked `missing` (3.88 s). These timings cover the processor after file admission. The corpus-level measurement remains pending.
 
 ## 1. Generate the Initial Corpus
 

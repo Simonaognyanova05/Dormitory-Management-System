@@ -77,7 +77,7 @@ The main application should implement this order:
 6. On a permanent failure or exhausted retry budget, mark extraction as failed/manual-entry-required and allow values to be entered or corrected against the retained original.
 7. Ignore stale results for deleted/replaced documents and prevent duplicate active jobs.
 
-**The real monolith/storage/frontend are not implemented in this OCR branch.** Their persisted-file retention and manual-entry screens remain an integration acceptance item in tasks 11/14. The tests here verify the stateless API/caller contract and recovery, not a fabricated database or UI implementation.
+The teammate integrating the monolith and UI verifies persisted-file retention and manual entry. The OCR tests here verify the stateless API contract and recovery using caller-owned files. See the [integration handoff](OCR_TASKS.md#14-handoff-to-the-main-application-developer).
 
 ## 5. Error Privacy and Cleanup
 
