@@ -1,7 +1,6 @@
 # Dormitory Management System — Monolith
 
-FastAPI backend for the dormitory administration web system. Its design is described in
-«Архитектурен проект.docx» on the `dev` branch.
+FastAPI backend for the dormitory administration web system.
 
 ## Stack
 
