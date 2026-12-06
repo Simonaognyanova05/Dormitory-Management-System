@@ -237,21 +237,23 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 
 ### 17. Prepare Documentation and the Demonstration
 
-- [ ] Describe Node.js/Python versions, dependencies, configuration, and startup commands.
-- [ ] Document the API, document types, fields, limits, statuses, and errors.
-- [ ] Document internal access and deployment HTTPS configuration with the teammate responsible for integration.
-- [ ] Prepare sample documents demonstrating successful, partial, and failed OCR results.
-- [ ] Include the accuracy and timing report, known limitations, and instructions for reproducing the measurements.
-- [ ] Verify startup from a clean environment by following the README.
-- [ ] Prepare a Pull Request to `dev` for team review.
+- [x] Document runtime versions, dependencies, configuration, and clean startup in [README.md](README.md); provide `.env.example` without credentials.
+- [x] Document supported types, fields, limits, statuses, and errors in [OCR_API_CONTRACT.md](OCR_API_CONTRACT.md) and [openapi.json](openapi.json).
+- [x] Document internal access and HTTPS deployment guidance in [DEMO.md](DEMO.md); the main application developer owns deployed configuration.
+- [x] Provide synthetic demo files and a Postman collection generator for certificate, placement order, partial result, and rejected request scenarios.
+- [x] Include the live accuracy/timing report, known limitations, and reproduction commands in [EVALUATION.md](EVALUATION.md).
+- [x] Install dependencies in a clean checkout, start the service in mock mode, run `npm run verify`, and replay all six demo requests against it.
+- [x] Prepare the title, summary, review points, and compare link for a PR to `dev` in [DEMO.md](DEMO.md).
+
+**Handoff status:** the local release materials are ready. Commit and push them before opening the PR so the remote compare view includes the final demo and setup files.
 
 **Done when:** another teammate can start, integrate, and demonstrate the service using only its documentation.
 
 ## Final Checklist for My Deliverable
 
-- [ ] Certificates and placement orders are processed from input to structured output.
-- [ ] Uncertain and missing fields are flagged for review.
-- [ ] Medical document types are not processed or sent to GPT.
-- [ ] The microservice has no permanent storage of originals or direct PostgreSQL access.
-- [ ] Confirmation and administrative decisions remain in the main application.
-- [ ] Working integration, meaningful tests, measurements, and startup instructions are provided.
+- [x] Certificates and placement orders are processed from input to structured output.
+- [x] Uncertain and missing fields are flagged for review.
+- [x] Declared medical types are rejected before Python or GPT is called.
+- [x] The microservice has no permanent storage of originals or direct PostgreSQL access.
+- [x] Confirmation and administrative decisions remain in the main application.
+- [x] Integration contract, tests, measurements, and startup instructions are ready for handoff. Integration into the monolith is owned by its developer.

@@ -12,7 +12,7 @@ Node.js invokes Python for valid requests, receives prepared PNG pages, and vali
 
 GPT Vision schemas, prompts and semantic validators are selected independently per profile, with an explicitly selected mock mode. Successful requests return HTTP **200**: `completed` when all fields pass validation with no issues/warnings, or `partial` when manual attention is needed. Mock responses always carry `mock_result` and remain `partial`; they never represent actual recognition.
 
-The HTTP adapter passed local fixture tests and a live-provider smoke check on a blank and synthetically filled certificate. Corpus-level extraction quality remains to be measured; see [EVALUATION.md](EVALUATION.md).
+The HTTP adapter passed local fixture tests and live-provider evaluation on synthetic documents for both profiles; see [EVALUATION.md](EVALUATION.md).
 
 A draft [API contract](OCR_API_CONTRACT.md), [OpenAPI definition](openapi.json), and [document profiles](DOCUMENT_PROFILES.md) with [synthetic example cases](examples/document-profile-cases.json) describe the planned extraction flow. Team-wide confirmation and updates to conflicting project documents are still pending.
 
@@ -24,11 +24,14 @@ From the repository root in Windows PowerShell:
 
 ```powershell
 npm ci
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r python/requirements.txt
 Copy-Item .env.example .env
-npm start
 ```
 
-The default address is **http://127.0.0.1:3000**. For automatic restarts while editing JavaScript, use `npm run dev` instead of `npm start`. Stop the process with `Ctrl+C`.
+Keep an existing `.env` instead of copying over it. In `.env`, set `PYTHON_COMMAND=.venv/Scripts/python.exe` on Windows and choose a nonempty `SERVICE_TOKEN`. On Linux/macOS use `python3 -m venv .venv`, `.venv/bin/python -m pip install -r python/requirements.txt`, `cp .env.example .env` on first setup, and `PYTHON_COMMAND=.venv/bin/python`.
+
+Run `npm run check:python`, then `npm start`. The default address is **http://127.0.0.1:3000**. Stop the process with `Ctrl+C`; use `npm run dev` for automatic restarts while editing JavaScript. For the importable Postman walkthrough and handoff, see [DEMO.md](DEMO.md).
 
 ### Test with Postman
 
@@ -109,7 +112,7 @@ The model is a configurable starting example; it must support image inputs and s
 
 Real mode sends prepared images to the configured provider and can incur API charges. It never falls back to mock. Missing credentials/model return `503 provider_configuration_error` before Python starts. The response header is `X-OCR-AI-Provider: openai`. The response now applies certificate-field normalization and validation; the temporary validation-pending warning has been removed.
 
-For this live check, use anonymized certificate layouts or forms filled with known synthetic values and compare the four returned fields to the source. A real-provider call has not been verified in this coding session. Full configuration, provider protocol and retry behavior are documented in [src/services/ai/README.md](src/services/ai/README.md).
+For a live check, use synthetic files and compare the four returned fields to the source. Full configuration, provider protocol and retry behavior are documented in [src/services/ai/README.md](src/services/ai/README.md).
 
 ### Field Normalization and Review Status
 
@@ -378,4 +381,4 @@ The teammate responsible for the main application owns FastAPI/React integration
 
 ## Next Step
 
-The mixed accuracy/performance run is documented in [EVALUATION.md](EVALUATION.md). The next required step is task 17, preparing the final documentation and demonstration; the additional document types in task 16 are optional.
+The final demo instructions and PR draft are in [DEMO.md](DEMO.md). The mixed accuracy/performance run is documented in [EVALUATION.md](EVALUATION.md).
