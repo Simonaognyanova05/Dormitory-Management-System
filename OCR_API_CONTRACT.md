@@ -4,7 +4,7 @@
 **Status:** proposed contract for the OCR branch; acceptance by the monolith developer is pending.  
 **Machine-readable definition:** [openapi.json](openapi.json), importable into Postman.
 
-This document defines extraction for `student_certificate` and `placement_order`, each with its own schema, prompt and semantic validator. Admission, Python and transport/error handling are shared. Successful extraction returns HTTP 200 with completed/partial classification; explicit mock mode always returns partial synthetic data. Real-provider layout/accuracy checks remain pending. Python startup failures are `503 processing_not_configured`; missing AI configuration is `503 provider_configuration_error`. Optional/medical types remain excluded.
+The service extracts fields from `student_certificate` and `placement_order`. Both use the same file checks and Python preparation, but each type has its own field rules. Extraction returns HTTP 200 with `completed` or `partial`; mock mode returns labeled synthetic data. See [EVALUATION.md](EVALUATION.md) for the live benchmark and its limits. Optional and medical types are not supported.
 
 Semantic rules are in [DOCUMENT_PROFILES.md](DOCUMENT_PROFILES.md); [AI documentation](src/services/ai/README.md) describes profile-specific internal schemas. [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md) includes order examples, calendar rules and the monolith's record-matching responsibilities.
 
@@ -124,7 +124,7 @@ Document-level warnings:
 - `document_type_mismatch`: the detected type differs from the requested type or is unknown; keep the requested profile and require review.
 - `mock_result`: values are fixed synthetic examples and are unrelated to the input's contents. Always require review and exclude these results from accuracy measurement.
 
-Either warning forces `partial` and `requiresManualReview: true`. A blank image in mock mode still yields synthetic values; a blank/unreadable image in real mode should be identified by the model and produce `422 unreadable_document`. The temporary task-8 validation-pending marker is no longer emitted.
+Either warning yields `partial` with `requiresManualReview: true`. Mock mode returns fixed values even for a blank image. In real mode, a readable form with empty fields may return `200 partial` with `null` values. If the model reports that the document is unreadable, the service returns `422 unreadable_document`.
 
 If the detected type differs from the requested type or is `unknown`, return `document_type_mismatch`, `partial`, and `requiresManualReview: true`. Do not switch profiles silently. If the model identifies a medical document, discard the extraction and return `422 unsupported_document_type`; do not return medical content.
 
@@ -212,7 +212,7 @@ The monolith checks `retryable`, not HTTP status alone, and respects the optiona
 
 Repeated calls with the same `documentId` may run extraction again and incur another AI call. The service does not store or deduplicate jobs, and it does not promise identical AI results. The monolith prevents duplicate active jobs and ignores results for outdated/deleted documents.
 
-On any failure, the monolith retains the original and allows manual entry. A retryable error never requires deleting or reuploading the original.
+If OCR fails, the monolith should retain the original and offer manual entry. For a retry, it can send the stored file again without asking the student to reupload it.
 
 ## 5. Health Endpoint
 

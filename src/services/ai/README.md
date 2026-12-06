@@ -66,7 +66,7 @@ This is the certificate example. Order extraction uses exactly `orderNumber`, `o
 
 The provider schema verifies JSON structure, not the correctness of recognized values. [Certificate validation](../../validators/certificate-fields.js) checks faculty identifiers and years; [order validation](../../validators/placement-order-fields.js) checks source identifiers and Gregorian calendar dates, normalizing valid dates to ISO without locale/timezone conversion. Both use shared own-key iteration/missing/uncertain handling and preserve invalid candidates for review under [DOCUMENT_PROFILES.md](../../../DOCUMENT_PROFILES.md).
 
-Successful extraction returns HTTP **200**. If all values pass the semantic rules, the type matches and no issues/warnings remain, the response is `completed` with `requiresManualReview: false`. Missing, invalid, uncertain or mismatched data remains `partial`. Mock mode always remains partial. The temporary validation-pending warning is no longer emitted.
+Successful extraction returns HTTP **200**. The result is `completed` when all field checks pass, the detected type matches, and there are no issues or warnings. Missing, invalid, or uncertain values and type mismatches yield `partial` with `requiresManualReview: true`. Mock results are always `partial`.
 
 Absent/blank values become `null` with `missing`. Type-correct invalid values (such as integer year `9`) are retained with `invalid_format`; wrong raw candidate types become `null` rather than guessed strings. `uncertain` is an independent issue and can coexist with another field problem. Issues describe the required action without including candidate values. Semantic problems do not trigger provider retries.
 

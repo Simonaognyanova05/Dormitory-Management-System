@@ -47,7 +47,7 @@ This creates `tmp/benchmark-mixed/dataset.json` and **30 synthetic documents**. 
 
 Each document has known values, including leading-zero identifiers. The mixed corpus also includes orders with a different placement start date, missing rooms and missing order dates. Generated files are clearly labeled synthetic; variants share some layouts.
 
-Existing files are never overwritten. For another set, use `--output-dir tmp/benchmark-certificates-2`. Keep the original generated files when comparing runs: source SHA-256 hashes are recorded, and regenerated PDF metadata may change file hashes.
+The generator does not overwrite existing files. To generate another mixed set, use `--mixed --output-dir tmp/benchmark-mixed-2`. For before-and-after comparisons, reuse the original files: regenerated PDFs can have different hashes even when the visible content is the same.
 
 ## 2. Validate Without Any Provider Calls
 

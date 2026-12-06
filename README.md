@@ -14,7 +14,9 @@ GPT Vision schemas, prompts and semantic validators are selected independently p
 
 The HTTP adapter passed local fixture tests and live-provider evaluation on synthetic documents for both profiles; see [EVALUATION.md](EVALUATION.md).
 
-A draft [API contract](OCR_API_CONTRACT.md), [OpenAPI definition](openapi.json), and [document profiles](DOCUMENT_PROFILES.md) with [synthetic example cases](examples/document-profile-cases.json) describe the planned extraction flow. Team-wide confirmation and updates to conflicting project documents are still pending.
+The [API contract](OCR_API_CONTRACT.md) and [OpenAPI definition](openapi.json) describe the current service. See the [document profiles](DOCUMENT_PROFILES.md) for field rules and examples. The contract still needs confirmation from the team integrating the monolith.
+
+Integrating FastAPI? Start with [Connect the FastAPI Monolith](#connect-the-fastapi-monolith).
 
 ## Run Locally
 
@@ -110,7 +112,7 @@ OPENAI_TEMPERATURE=0
 
 The model is a configurable starting example; it must support image inputs and strict JSON Schema via Chat Completions. Leave temperature empty for models that do not support it. Restart the server, use a **readable certificate** instead of the blank PNG, and prepare its JSON body using the PowerShell instructions in [OCR_API_CONTRACT.md](OCR_API_CONTRACT.md).
 
-Real mode sends prepared images to the configured provider and can incur API charges. It never falls back to mock. Missing credentials/model return `503 provider_configuration_error` before Python starts. The response header is `X-OCR-AI-Provider: openai`. The response now applies certificate-field normalization and validation; the temporary validation-pending warning has been removed.
+In real mode the service sends prepared images to OpenAI, which may incur API charges. If the key or model is missing, the service returns `503 provider_configuration_error` before starting Python. Successful responses carry `X-OCR-AI-Provider: openai`.
 
 For a live check, use synthetic files and compare the four returned fields to the source. Full configuration, provider protocol and retry behavior are documented in [src/services/ai/README.md](src/services/ai/README.md).
 
@@ -136,6 +138,8 @@ Use **`documentType: "placement_order"`** on the same endpoint. Its field set is
 
 The generated Bulgarian PDF/PNG/JPG and expected values are in `tmp/order-demo/`. Follow **[PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md)** for a full Postman request, mock response, supported date formats and multi-student ambiguity handling. Mock mode has separate fixed order values and is always marked partial. Matching dormitory/room text to actual records remains the monolith's job.
 
+### Common Errors
+
 | Test change | Expected response |
 | --- | --- |
 | Leave the server's `SERVICE_TOKEN` empty | 503 `service_not_configured` |
@@ -153,7 +157,7 @@ The generated Bulgarian PDF/PNG/JPG and expected values are in `tmp/order-demo/`
 
 Medical/unsupported types are rejected before file decoding and inspection. Authentication runs before JSON body parsing. Requests use uncompressed UTF-8 JSON; image formats are checked against signatures, headers, and pixel decoding. PDF structure, encryption, and page counts are checked with `pdf-lib`. Image validation uses `sharp`, and the extraction adapter handles model-reported readability and type mismatch.
 
-No actual student documents are needed for transport/mock tests. The automated tests generate synthetic inputs and use local provider responses. Real layouts are now useful for the live extraction check and later accuracy measurement; mock results cannot establish recognition quality.
+The automated tests use synthetic files and local provider responses. See [EVALUATION.md](EVALUATION.md) for the separate measurement with the real model.
 
 ### Python Environment
 
@@ -368,7 +372,68 @@ These choices are recorded for development in this branch; they do not imply tha
 | Address registration application | Locality, address line (working profile) | Optional, on request |
 | Medical document | No automatic extraction | Rejected by the OCR service; retained by the monolith for authorized review |
 
-See [DOCUMENT_PROFILES.md](DOCUMENT_PROFILES.md) for field types, normalization, missing/invalid-value behavior, and the distinction between response keys and application submission requirements. [Synthetic examples](examples/document-profile-cases.json) provide expected results for future validator tests, not implemented OCR or measured recognition accuracy.
+See [DOCUMENT_PROFILES.md](DOCUMENT_PROFILES.md) for field rules and how they differ from submission requirements. The [synthetic examples](examples/document-profile-cases.json) are fixtures for field-validation tests.
+
+## Connect the FastAPI Monolith
+
+### Configure the server-to-server connection
+
+| Setting | Where to set it | Value |
+| --- | --- | --- |
+| `OCR_BASE_URL` | Monolith environment (suggested name) | `http://127.0.0.1:3000` when both apps run locally on the same host. For separate containers, use the OCR service's internal address, e.g. `http://ocr:3000`, if that is the service name. |
+| `OCR_SERVICE_TOKEN` | Monolith environment (suggested name) | Same nonempty value as `SERVICE_TOKEN` in the OCR service's `.env`. |
+| `HOST` | OCR service environment | `127.0.0.1` for local use; `0.0.0.0` if it must listen inside a container. Use the deployment's private network and HTTPS when crossing a network boundary. |
+
+The OpenAI key is configured only on the OCR service. React calls the monolith; the browser does not need the OCR address, service token, or OpenAI key. Use `AI_PROVIDER=mock` for the first connection check. `GET /health` checks that the process is up, without a token or a provider call.
+
+### Send the stored document
+
+Call `POST /api/v1/ocr/process` from the worker after the monolith has saved the original. Send **JSON**, using `X-Service-Token` and standard padded Base64 (no `data:` prefix). Pass the stored document ID as `documentId` and use the file's actual MIME type: `application/pdf`, `image/jpeg`, or `image/png`. Default limits are 10 MiB decoded, 14 MiB for the JSON body, 3 PDF pages, and 20 million pixels for a source image.
+
+| `documentType` | Fields in the response |
+| --- | --- |
+| `student_certificate` | `fullName`, `facultyNumber`, `specialty`, `yearOfStudy` |
+| `placement_order` | `orderNumber`, `orderDate`, `dormitory`, `room` |
+
+Use the identifiers in the table exactly. If the monolith uses `student_status_certificate`, map it to `student_certificate` at the HTTP boundary. Keep numbers such as `facultyNumber` and `room` as strings to preserve leading zeros. Medical documents and optional document types should not be queued for OCR.
+
+Example worker call using an `httpx.AsyncClient` shared by the monolith:
+
+```python
+import base64
+import os
+
+import httpx
+
+
+async def request_ocr(client: httpx.AsyncClient, document_id: str,
+                      document_type: str, mime_type: str,
+                      content: bytes) -> httpx.Response:
+    base_url = os.environ["OCR_BASE_URL"].rstrip("/")
+    return await client.post(
+        f"{base_url}/api/v1/ocr/process",
+        headers={"X-Service-Token": os.environ["OCR_SERVICE_TOKEN"]},
+        json={
+            "documentId": document_id,
+            "documentType": document_type,
+            "file": {
+                "mimeType": mime_type,
+                "contentBase64": base64.b64encode(content).decode("ascii"),
+            },
+        },
+        timeout=httpx.Timeout(connect=5.0, write=45.0, read=45.0, pool=5.0),
+    )
+```
+
+The OCR service's default processing deadline is 40 seconds after input validation. Allow at least 45 seconds for the response, plus upload time in the worker's overall budget.
+
+### Handle the result in the monolith
+
+1. **HTTP 200:** Read `status`, `fields`, `fieldIssues`, `warnings` and `requiresManualReview`. Check that `documentId` matches the job. Save fields as suggestions until the user confirms them. A `partial` result is usable: display the available values, highlight issues by `fieldIssues[].field`, and let the user fill missing values. If the detected type differs, keep the requested profile and show the warning. `completed` means the automatic checks passed; it does not replace confirmation.
+2. **Mock result:** `warnings` includes `mock_result`, and the `X-OCR-AI-Provider` header is `mock`. These are demo values and should not be saved as extracted production data.
+3. **Non-200 or connection failure:** For API errors, inspect `error.code` and `error.retryable`. Retry only eligible failures within the worker's bounded retry policy, honoring `Retry-After` or `error.details.retryAfterSeconds` when supplied. Handle `httpx.RequestError` separately, since there may be no response. Do not retry `partial` results automatically. On permanent failure or exhausted retries, retain the original and allow manual entry.
+
+For a quick end-to-end check, run the certificate and placement-order requests from [DEMO.md](DEMO.md) in mock mode, then send one of those files from the monolith's worker and compare the response shape. The [full API contract](OCR_API_CONTRACT.md) lists all error codes and sample responses.
 
 ## Integration Responsibilities
 
