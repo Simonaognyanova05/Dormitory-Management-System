@@ -6,7 +6,7 @@ Follow the [clean setup in README](README.md#run-locally). Set `SERVICE_TOKEN` t
 
 ## Generate and import the collection
 
-From the repository root in PowerShell:
+With `ocr-service/` as your working directory in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe python/generate_benchmark_dataset.py

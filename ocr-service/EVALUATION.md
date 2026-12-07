@@ -22,7 +22,7 @@ Machine-local reports: `tmp/mixed-evaluation-001/report.md` and `tmp/mixed-evalu
 
 ## 1. Generate the Initial Corpus
 
-From the repository root in Windows PowerShell, after installing `python/requirements.txt`:
+From `ocr-service/` in Windows PowerShell, after installing `python/requirements.txt`:
 
 ```powershell
 .\.venv\Scripts\python.exe python/generate_benchmark_dataset.py --mixed

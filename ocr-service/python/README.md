@@ -6,7 +6,7 @@ Node.js invokes this entry point through `child_process.spawn()` for valid reque
 
 ## Environment
 
-Python **3.10+**. From the repository root in Windows PowerShell:
+Python **3.10+**. From `ocr-service/` in Windows PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -21,7 +21,7 @@ PYTHON_COMMAND=.venv/Scripts/python.exe
 
 On Linux/macOS, use `python3 -m venv .venv`, `.venv/bin/python -m pip install -r python/requirements.txt`, and `PYTHON_COMMAND=.venv/bin/python`.
 
-Run `npm run check:python` from the repository root to verify the configured executable and libraries through the actual Node.js adapter. It prints metadata for a tiny synthetic PNG and makes no AI calls.
+Run `npm run check:python` from `ocr-service/` to verify the configured executable and libraries through the Node.js adapter. It prints metadata for a tiny synthetic PNG without calling OpenAI.
 
 Dependencies: PyMuPDF renders PDFs; Pillow decodes images and applies orientation metadata; OpenCV and NumPy provide bounded image analysis and transformations. Headless OpenCV has no desktop GUI requirement.
 
@@ -43,7 +43,7 @@ Existing demo files are not overwritten. Choose a different folder for another s
 
 For task 10, [generate_benchmark_dataset.py](generate_benchmark_dataset.py) creates a separate 12-document **Bulgarian** corpus with distinct ground-truth values, including absent fields and multi-page/image-only PDFs. Its bundled font supports Cyrillic without a system-font dependency. See [EVALUATION.md](../EVALUATION.md) for generation, annotation and measurement commands; these files are not the same as the eight English preprocessing demos.
 
-For placement orders, run `.\.venv\Scripts\python.exe python/generate_order_demo.py` from the repository root. It creates Bulgarian PDF/PNG/JPG versions plus expected order fields in `tmp/order-demo/`; the order and accommodation-start dates deliberately differ. See [PLACEMENT_ORDERS.md](../PLACEMENT_ORDERS.md).
+For placement orders, run `.\.venv\Scripts\python.exe python/generate_order_demo.py` from `ocr-service/`. It creates Bulgarian PDF/PNG/JPG versions plus expected order fields in `tmp/order-demo/`; the order and accommodation-start dates deliberately differ. See [PLACEMENT_ORDERS.md](../PLACEMENT_ORDERS.md).
 
 ## Prepare a File and Inspect the Result
 

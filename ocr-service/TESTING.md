@@ -1,6 +1,6 @@
 # OCR Regression and Integration Tests
 
-Run all checks from the repository root:
+Run all checks from `ocr-service/`:
 
 ```powershell
 npm ci
