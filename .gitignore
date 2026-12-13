@@ -1,10 +1,26 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Dependencies and Python environments
+node_modules/
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-.env
+
+# Generated files and local data
 data/
+tmp/
+temp/
+outputs/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
 
 # Local Claude Code desktop files (launch config, worktrees)
 .claude/
