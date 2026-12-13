@@ -1,0 +1,38 @@
+from collections.abc import Iterator
+
+from sqlalchemy import MetaData, create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.config import get_settings
+
+settings = get_settings()
+
+# Kept out of `public`, which Supabase exposes through its Data API.
+SCHEMA = "dorm"
+
+NAMING_CONVENTION = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(schema=SCHEMA,naming_convention=NAMING_CONVENTION)
+
+
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    # Supabase's transaction pooler does not support prepared statements.
+    connect_args={"prepare_threshold": None, "sslmode": "require"},
+)
+
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def get_db() -> Iterator[Session]:
+    with SessionLocal() as session:
+        yield session

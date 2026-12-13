@@ -1,0 +1,86 @@
+# Dormitory Management System — Web client
+
+The browser app for students and administrators. It talks only to the monolith's `/api`.
+
+## Stack
+
+- React 19 + TypeScript, built with Vite
+- [Mantine](https://mantine.dev) for components: it has a full set of form inputs, tables,
+  modals and a responsive app shell, so phones work without extra CSS (NFR-08)
+- React Router
+
+## Run it locally
+
+Start the backend first (from the repository root, see the main README). Its `.env` needs
+`COOKIE_SECURE=false`, because the dev server is plain http.
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+Then, in another terminal:
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The dev server forwards `/api` to `http://localhost:8000`, so the
+page and the API share one address: the session cookie is sent and the backend needs no CORS.
+
+Admins cannot register through the site; create one from the terminal:
+
+```powershell
+.venv\Scripts\python.exe -m app.modules.identity.cli create-admin admin@example.com "Admin Name"
+```
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server with hot reload on port 5173 |
+| `npm run typecheck` | Type-check only |
+| `npm run build` | Type-check and build to `dist/` |
+
+## Layout
+
+```
+src/
+  api/client.ts      fetch wrapper: cookies, the X-CSRFToken header, ApiError
+  api/types.ts       shapes of the API's JSON (mirror app/modules/*/schemas.py)
+  auth/              who is logged in (checks /api/auth/me on load)
+  components/        layout, status badge, error alert, history, applicant form
+  pages/             one file per screen
+  labels.ts          status names and colours, the admin's next steps
+```
+
+**Authentication.** Login sets an HttpOnly session cookie that JavaScript cannot read. Login and
+`/api/auth/me` also return a CSRF token; the client keeps it in memory and sends it as
+`X-CSRFToken` with every POST, PATCH, PUT and DELETE.
+
+**Errors.** The API answers errors as `{"error": {"code", "message", "details"}}`. `ErrorAlert`
+shows the message plus `details.fields` (422 validation) or `details.missing` (422 on submit).
+
+**Admin actions.** `ADMIN_ACTIONS` in `labels.ts` mirrors the transitions table in
+`app/modules/applications/service.py`, only to decide which buttons to show. The server checks
+every change again, so keep the two in step when the table changes.
+
+## Screens
+
+| Path | Who | State |
+|---|---|---|
+| `/login`, `/register` | visitors | done |
+| `/application` | student | done: create, edit, submit, see status, reasons and history |
+| `/admin/applications` | admin | done: list with search, status filter and pages |
+| `/admin/applications/:id` | admin | done: applicant's data, history, review actions |
+| `/documents`, `/notifications`, `/admin/dormitories`, `/admin/reports` | | placeholders until their backend modules exist |
+
+Until the documents module exists, the backend reports the student status certificate as
+missing on every submission, so a student cannot submit yet.
+
+## Production
+
+`npm run build` writes static files to `dist/`. Serve them from the same origin as the API
+(the plan in the architecture document: nginx serves `dist/` and forwards `/api` to the
+monolith), and route unknown paths to `index.html` so links like `/admin/applications/…` work.
