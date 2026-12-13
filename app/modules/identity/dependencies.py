@@ -46,7 +46,8 @@ def get_current_user(request: Request, db: DbSession) -> CurrentUser:
 
     if request.method not in SAFE_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
-        if not secrets.compare_digest(sent, session.csrf_token):
+        # Compare bytes: compare_digest raises TypeError for non-ASCII str.
+        if not secrets.compare_digest(sent.encode(), session.csrf_token.encode()):
             raise Forbidden("csrf_failed", "Missing or wrong CSRF token.")
 
     return CurrentUser(user=user, session=session)

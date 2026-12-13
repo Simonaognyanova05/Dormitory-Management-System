@@ -8,6 +8,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from fastapi.testclient import TestClient
 
 from app.db import get_db
@@ -74,6 +75,11 @@ class InMemoryRepository:
     def delete_session(self, db, session_id):
         self.sessions.pop(session_id, None)
 
+    def delete_expired_sessions(self, db, user_id, now):
+        for session in list(self.sessions.values()):
+            if session.user_id == user_id and session.expires_at <= now:
+                del self.sessions[session.id]
+
 
 @pytest.fixture
 def store(monkeypatch) -> InMemoryRepository:
@@ -86,6 +92,7 @@ def store(monkeypatch) -> InMemoryRepository:
         "create_session",
         "get_session_by_token_hash",
         "delete_session",
+        "delete_expired_sessions",
     ):
         monkeypatch.setattr(repository, name, getattr(fake, name))
     return fake
@@ -93,8 +100,8 @@ def store(monkeypatch) -> InMemoryRepository:
 
 @pytest.fixture(autouse=True)
 def clean_rate_limits():
-    for limiter in (rate_limit.by_email, rate_limit.by_ip):
-        limiter._failures.clear()
+    for limiter in (rate_limit.by_email, rate_limit.by_ip, rate_limit.registrations_by_ip):
+        limiter.clear()
     yield
 
 
@@ -175,12 +182,33 @@ def test_register_same_email_twice_is_rejected(client):
     assert error_code(response) == "email_taken"
 
 
+def test_register_same_email_at_the_same_moment_is_409(client, monkeypatch):
+    # The other request committed first: the unique index fires at this request's flush.
+    def create_student(db, email, password_hash, full_name):
+        raise IntegrityError("INSERT", {}, Exception("uq_users_email_lower"))
+
+    monkeypatch.setattr(repository, "create_student", create_student)
+    response = register(client)
+
+    assert response.status_code == 409
+    assert error_code(response) == "email_taken"
+
+
 def test_register_validates_input(client):
-    response = register(client, email="not-an-email", password="123", full_name="")
+    response = register(client, email="not-an-email", password="123", full_name="   ")
 
     assert response.status_code == 422
     fields = {f["field"] for f in response.json()["error"]["details"]["fields"]}
     assert fields == {"email", "password", "full_name"}
+
+
+def test_too_many_registrations_from_one_computer(client):
+    for i in range(10):
+        assert register(client, email=f"user{i}@example.com").status_code == 201
+
+    response = register(client, email="one-more@example.com")
+    assert response.status_code == 429
+    assert error_code(response) == "too_many_attempts"
 
 
 # Login and /me
@@ -252,6 +280,26 @@ def test_logout_needs_csrf_token(client):
     assert client.get("/api/auth/me").status_code == 401
 
 
+def test_non_ascii_csrf_token_is_403_not_500(client):
+    register(client)
+    login(client)
+
+    response = client.post("/api/auth/logout", headers={"X-CSRFToken": "é".encode("latin-1")})
+    assert response.status_code == 403
+    assert error_code(response) == "csrf_failed"
+
+
+def test_login_removes_expired_sessions(client, store):
+    register(client)
+    login(client)
+    old = next(iter(store.sessions.values()))
+    old.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+
+    login(client)
+    assert old.id not in store.sessions
+    assert len(store.sessions) == 1
+
+
 # Roles
 
 
@@ -315,6 +363,22 @@ def test_one_computer_is_locked_after_twenty_failures(client):
     assert login(client, email="another@example.com").status_code == 429
 
 
+def test_login_errors_that_are_not_wrong_passwords_are_not_counted(app, store, monkeypatch):
+    register(TestClient(app))
+
+    def broken(db, email):
+        raise RuntimeError("database is down")
+
+    real = store.get_user_by_email
+    monkeypatch.setattr(repository, "get_user_by_email", broken)
+    failing = TestClient(app, raise_server_exceptions=False)
+    for _ in range(6):
+        assert login(failing).status_code == 500
+
+    monkeypatch.setattr(repository, "get_user_by_email", real)
+    assert login(TestClient(app)).status_code == 200
+
+
 def test_successful_login_resets_email_counter(client):
     register(client)
     for _ in range(4):
@@ -324,6 +388,52 @@ def test_successful_login_resets_email_counter(client):
     for _ in range(4):
         login(client, password="wrong-password")
     assert login(client).status_code == 200
+
+
+def test_successful_logins_do_not_use_up_the_computer_limit(client):
+    register(client)
+    for _ in range(21):  # one more than the limit of 20
+        assert login(client).status_code == 200
+
+
+def test_parallel_wrong_passwords_are_limited(client, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.modules.identity import service
+
+    register(client)
+    # Make every password check wait until all requests have arrived.
+    gate = threading.Barrier(10, timeout=0.5)
+    real_verify = service.verify_password
+
+    def slow_verify(password_hash, password):
+        try:
+            gate.wait()
+        except threading.BrokenBarrierError:
+            pass
+        return real_verify(password_hash, password)
+
+    monkeypatch.setattr(service, "verify_password", slow_verify)
+    with ThreadPoolExecutor(10) as pool:
+        codes = list(pool.map(lambda _: login(client, password="wrong").status_code, range(10)))
+
+    assert codes.count(401) == 5
+    assert codes.count(429) == 5
+
+
+def test_limiter_forgets_old_keys(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: clock[0])
+    limiter = rate_limit.AttemptLimiter(max_attempts=5, window_seconds=60, message="x")
+
+    for i in range(100):
+        limiter.record(f"random{i}@example.com")
+    assert len(limiter._attempts) == 100
+
+    clock[0] += 61
+    limiter.record("new@example.com")  # triggers the sweep
+    assert list(limiter._attempts) == ["new@example.com"]
 
 
 # Admin accounts from the command line

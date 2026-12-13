@@ -8,17 +8,22 @@ from app.modules.identity.schemas import LoginRequest, RegisterRequest, SessionO
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+def client_ip(request: Request) -> str:
+    """The caller's address, for rate limits. Behind a reverse proxy, run uvicorn with
+    --proxy-headers and --forwarded-allow-ips, or every user shares the proxy's address."""
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=UserOut)
-def register(data: RegisterRequest, db: DbSession):
+def register(data: RegisterRequest, request: Request, db: DbSession):
     """Create a student account."""
-    return service.register(db, data)
+    return service.register(db, data, client_ip(request))
 
 
 @router.post("/login", response_model=SessionOut)
 def login(data: LoginRequest, request: Request, response: Response, db: DbSession):
     """Log in and receive the session cookie."""
-    client_ip = request.client.host if request.client else "unknown"
-    result = service.login(db, data, client_ip)
+    result = service.login(db, data, client_ip(request))
     settings = get_settings()
     response.set_cookie(
         key=settings.session_cookie_name,
@@ -35,7 +40,13 @@ def login(data: LoginRequest, request: Request, response: Response, db: DbSessio
 def logout(current: LoggedIn, response: Response, db: DbSession):
     """Log out: end the session and remove the cookie."""
     service.logout(db, current.session)
-    response.delete_cookie(get_settings().session_cookie_name)
+    settings = get_settings()
+    response.delete_cookie(
+        settings.session_cookie_name,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
 
 
 @router.get("/me", response_model=SessionOut)

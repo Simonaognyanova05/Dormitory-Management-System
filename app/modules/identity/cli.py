@@ -38,7 +38,11 @@ def main(argv: list[str] | None = None) -> int:
 
     make = commands.add_parser("make-admin", help="turn an existing user into an admin")
     make.add_argument("email")
-    make.add_argument("--medical", action="store_true", help="may see medical documents")
+    make.add_argument(
+        "--medical",
+        action="store_true",
+        help="may see medical documents (without it, medical access is removed)",
+    )
 
     args = parser.parse_args(argv)
 

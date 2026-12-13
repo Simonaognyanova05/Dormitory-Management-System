@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.identity.models import Role, StudentProfile, User, UserSession
@@ -48,6 +48,42 @@ def create_admin(
     return user
 
 
+def get_users_by_ids(db: Session, user_ids: list[uuid.UUID]) -> list[User]:
+    if not user_ids:
+        return []
+    return list(db.scalars(select(User).where(User.id.in_(user_ids))))
+
+
+# Student profiles
+
+
+def get_student_profile(db: Session, user_id: uuid.UUID) -> StudentProfile | None:
+    return db.get(StudentProfile, user_id)
+
+
+def add_student_profile(db: Session, profile: StudentProfile) -> None:
+    """Save a new profile. The caller commits."""
+    db.add(profile)
+
+
+def search_student_ids(db: Session, text: str) -> list[uuid.UUID]:
+    """Ids of students whose name, email or faculty number contains the text."""
+    text = text.lower()
+    query = (
+        select(User.id)
+        .outerjoin(StudentProfile, StudentProfile.user_id == User.id)
+        .where(User.role == Role.STUDENT)
+        .where(
+            or_(
+                func.lower(User.full_name).contains(text, autoescape=True),
+                func.lower(User.email).contains(text, autoescape=True),
+                func.lower(StudentProfile.faculty_number).contains(text, autoescape=True),
+            )
+        )
+    )
+    return list(db.scalars(query))
+
+
 # Sessions
 
 
@@ -77,3 +113,10 @@ def get_session_by_token_hash(db: Session, token_hash: str) -> UserSession | Non
 def delete_session(db: Session, session_id: uuid.UUID) -> None:
     """Remove a login session. The caller commits."""
     db.execute(delete(UserSession).where(UserSession.id == session_id))
+
+
+def delete_expired_sessions(db: Session, user_id: uuid.UUID, now: datetime) -> None:
+    """Remove a user's sessions that have expired. The caller commits."""
+    db.execute(
+        delete(UserSession).where(UserSession.user_id == user_id, UserSession.expires_at <= now)
+    )
