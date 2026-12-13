@@ -31,7 +31,7 @@ class Conflict(ApiError):
         super().__init__(409, code, message, details)
 
 
-def _body(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+def error_body(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details or {}}}
 
 
@@ -39,7 +39,7 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def handle_api_error(_: Request, exc: ApiError) -> JSONResponse:
         return JSONResponse(
-            status_code=exc.status_code, content=_body(exc.code, exc.message, exc.details)
+            status_code=exc.status_code, content=error_body(exc.code, exc.message, exc.details)
         )
 
     @app.exception_handler(RequestValidationError)
@@ -50,14 +50,15 @@ def register_error_handlers(app: FastAPI) -> None:
         ]
         return JSONResponse(
             status_code=422,
-            content=_body("validation_error", "Invalid input.", {"fields": fields}),
+            content=error_body("validation_error", "Invalid input.", {"fields": fields}),
         )
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-        code = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed"}
+        code = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed",
+                413: "payload_too_large"}
         return JSONResponse(
             status_code=exc.status_code,
-            content=_body(code.get(exc.status_code, "http_error"), str(exc.detail)),
+            content=error_body(code.get(exc.status_code, "http_error"), str(exc.detail)),
             headers=getattr(exc, "headers", None),
         )
