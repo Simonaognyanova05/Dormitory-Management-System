@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 .env
 data/
+
+# Local Claude Code desktop files (launch config, worktrees)
+.claude/
