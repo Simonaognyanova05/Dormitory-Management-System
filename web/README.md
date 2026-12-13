@@ -11,7 +11,7 @@ The browser app for students and administrators. It talks only to the monolith's
 
 ## Run it locally
 
-Start the backend first (from the repository root, see the main README). Its `.env` needs
+Start the backend first (from `monolith/`, see [its README](../monolith/README.md)). Its `.env` needs
 `COOKIE_SECURE=false`, because the dev server is plain http.
 
 ```powershell
@@ -29,7 +29,7 @@ npm run dev
 Open http://localhost:5173. The dev server forwards `/api` to `http://localhost:8000`, so the
 page and the API share one address: the session cookie is sent and the backend needs no CORS.
 
-Admins cannot register through the site; create one from the terminal:
+Admins cannot register through the site; create one from the terminal, in `monolith/`:
 
 ```powershell
 .venv\Scripts\python.exe -m app.modules.identity.cli create-admin admin@example.com "Admin Name"
@@ -48,7 +48,7 @@ Admins cannot register through the site; create one from the terminal:
 ```
 src/
   api/client.ts      fetch wrapper: cookies, the X-CSRFToken header, ApiError
-  api/types.ts       shapes of the API's JSON (mirror app/modules/*/schemas.py)
+  api/types.ts       shapes of the API's JSON (mirror monolith/app/modules/*/schemas.py)
   auth/              who is logged in (checks /api/auth/me on load)
   components/        layout, status badge, error alert, history, applicant form
   pages/             one file per screen
@@ -63,7 +63,7 @@ src/
 shows the message plus `details.fields` (422 validation) or `details.missing` (422 on submit).
 
 **Admin actions.** `ADMIN_ACTIONS` in `labels.ts` mirrors the transitions table in
-`app/modules/applications/service.py`, only to decide which buttons to show. The server checks
+`monolith/app/modules/applications/service.py`, only to decide which buttons to show. The server checks
 every change again, so keep the two in step when the table changes.
 
 ## Screens

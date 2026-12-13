@@ -1,6 +1,7 @@
 # Dormitory Management System — Monolith
 
-FastAPI backend for the dormitory administration web system.
+FastAPI backend for the dormitory administration web system. Everything below runs from
+this `monolith/` folder.
 
 ## Stack
 
@@ -20,7 +21,7 @@ app/
   models.py        imports all models for Alembic
   common/          error format, pagination, model helpers
   integrations/    HTTP clients for the other services
-    ocr.py           OCR service (ocr-microservice branch)
+    ocr.py           OCR service (../ocr-service)
     ai_evaluation.py motivational letter evaluation (AI-evaluation-of-motivational-letters branch)
   modules/
     identity/      registration, login, sessions, roles
@@ -32,7 +33,6 @@ app/
     reports/       read-only reports
 migrations/        Alembic
 tests/
-web/               React web client (see web/README.md)
 ```
 
 Each module follows `router → service → repository`, with `models.py` and `schemas.py`.
@@ -52,6 +52,7 @@ Run the AI evaluation service on port 8001, because this app uses 8000.
 ## Setup
 
 ```powershell
+cd monolith
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
@@ -60,7 +61,7 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Uploaded certificates and placement orders are read by the OCR service (see `ocr-service` on the `ocr-microservice` branch; `AI_PROVIDER=mock` needs no AI key). Start it, set the same token in `OCR_SERVICE_TOKEN` here and `SERVICE_TOKEN` there, and run the worker next to the web process:
+Uploaded certificates and placement orders are read by the OCR service (see [../ocr-service](../ocr-service/README.md); `AI_PROVIDER=mock` needs no AI key). Start it, set the same token in `OCR_SERVICE_TOKEN` here and `SERVICE_TOKEN` there, and run the worker next to the web process:
 
 ```powershell
 python -m app.modules.documents.worker
@@ -68,7 +69,7 @@ python -m app.modules.documents.worker
 
 API docs: http://localhost:8000/docs
 
-For the web client, see [web/README.md](web/README.md): `cd web`, `npm install`, `npm run dev`, then open http://localhost:5173.
+For the web client, see [../web/README.md](../web/README.md).
 
 ## Tests
 

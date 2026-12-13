@@ -1,6 +1,6 @@
 """Manage admin accounts from the terminal. Admins can never be created through the website.
 
-Examples (run in the project folder):
+Examples (run in the monolith/ folder):
 
     .venv\\Scripts\\python.exe -m app.modules.identity.cli create-admin admin@tu-sofia.bg "Ivan Ivanov"
     .venv\\Scripts\\python.exe -m app.modules.identity.cli make-admin student@tu-sofia.bg --medical

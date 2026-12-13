@@ -19,7 +19,7 @@ export const STATUS_COLORS: Record<ApplicationStatus, string> = {
 };
 
 /**
- * The admin's next steps, mirroring TRANSITIONS in app/modules/applications/service.py.
+ * The admin's next steps, mirroring TRANSITIONS in monolith/app/modules/applications/service.py.
  * The server checks every change again, so this only decides which buttons to show.
  */
 export const ADMIN_ACTIONS: Record<
@@ -67,7 +67,7 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   motivational_letter: "Motivational letter",
 };
 
-/** Types the OCR service reads, mirroring EXTRACTION in app/modules/documents/types.py. */
+/** Types the OCR service reads, mirroring EXTRACTION in monolith/app/modules/documents/types.py. */
 export const OCR_TYPES: DocumentType[] = ["student_status_certificate", "placement_order"];
 
 export const PROCESSING_LABELS: Record<ProcessingStatus, { label: string; color: string }> = {

@@ -1,4 +1,4 @@
-// Shapes of the monolith's JSON, as defined in app/modules/*/schemas.py.
+// Shapes of the monolith's JSON, as defined in monolith/app/modules/*/schemas.py.
 
 export type Role = "student" | "admin";
 
