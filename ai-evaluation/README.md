@@ -51,20 +51,14 @@ Health check: `http://127.0.0.1:8001/health`
 The letter alone cannot prove these facts. The result is an aid for
 administrators and must be checked against official documents.
 
-## Important Jev integration note
+## Jev API
 
-The Jev request builder and response adapter use the prototype structure
-discussed during development. Before relying on the service, compare the
-request fields and response envelope with the exact Jev-1.13 API
-documentation and your account's actual response. In particular, confirm:
+The service calls TypeSafe's official API, `POST https://api.typesafe.ai/v1/systemone`,
+with a key from https://console.typesafe.ai/keys as a Bearer token (see
+https://docs.typesafe.ai). Answers are read from `answers` in the reply.
 
-- Whether the endpoint is `https://api.defapi.org/api/v1/decisions`.
-- The exact `score` and `choice` question field names.
-- Whether the response contains an `answers` object.
-- Whether Jev scores are 0-4 or 1-5.
-
-The adapter currently expects Jev scores from 0 to 4 and converts them to
-1 to 5. If the API returns 1 to 5 directly, remove the `+ 1` conversion.
+Jev returns a score as the expected level index, 0 to 4 for the five levels sent,
+so the service adds 1 to give 1-5.
 
 ## Limitations
 

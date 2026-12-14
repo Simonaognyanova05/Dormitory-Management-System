@@ -4,15 +4,17 @@ from datetime import datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.modules.extraction.models import DocumentJob, ExtractedField, JobKind, JobStatus
+from app.modules.extraction.models import DocumentJob, ExtractedField, JobKind, JobStatus, LetterEvaluation
 
 ACTIVE = (JobStatus.PENDING, JobStatus.PROCESSING)
 
 
-def add_job(db: Session, document_id: uuid.UUID, attempt_no: int, run_after: datetime) -> DocumentJob:
+def add_job(
+    db: Session, document_id: uuid.UUID, kind: JobKind, attempt_no: int, run_after: datetime
+) -> DocumentJob:
     job = DocumentJob(
         document_id=document_id,
-        kind=JobKind.OCR,
+        kind=kind,
         attempt_no=attempt_no,
         status=JobStatus.PENDING,
         run_after=run_after,
@@ -22,16 +24,14 @@ def add_job(db: Session, document_id: uuid.UUID, attempt_no: int, run_after: dat
 
 
 def last_attempt_no(db: Session, document_id: uuid.UUID) -> int:
-    query = select(func.max(DocumentJob.attempt_no)).where(
-        DocumentJob.document_id == document_id, DocumentJob.kind == JobKind.OCR
-    )
+    query = select(func.max(DocumentJob.attempt_no)).where(DocumentJob.document_id == document_id)
     return db.scalar(query) or 0
 
 
 def latest_job(db: Session, document_id: uuid.UUID) -> DocumentJob | None:
     query = (
         select(DocumentJob)
-        .where(DocumentJob.document_id == document_id, DocumentJob.kind == JobKind.OCR)
+        .where(DocumentJob.document_id == document_id)
         .order_by(DocumentJob.attempt_no.desc())
         .limit(1)
     )
@@ -44,11 +44,10 @@ def get_job(db: Session, job_id: uuid.UUID) -> DocumentJob | None:
 
 
 def claim_next(db: Session, now: datetime) -> DocumentJob | None:
-    """The oldest due OCR job, locked; other workers skip it (SKIP LOCKED)."""
+    """The oldest due job, locked; other workers skip it (SKIP LOCKED)."""
     query = (
         select(DocumentJob)
         .where(
-            DocumentJob.kind == JobKind.OCR,
             DocumentJob.status == JobStatus.PENDING,
             DocumentJob.run_after <= now,
         )
@@ -64,7 +63,6 @@ def stuck_jobs(db: Session, started_before: datetime) -> list[tuple[uuid.UUID, u
     """(job id, document id) of jobs processing since before the given time. Not locked:
     the worker locks the document, then the job, like every other writer."""
     query = select(DocumentJob.id, DocumentJob.document_id).where(
-        DocumentJob.kind == JobKind.OCR,
         DocumentJob.status == JobStatus.PROCESSING,
         DocumentJob.started_at < started_before,
     )
@@ -90,6 +88,16 @@ def add_field(db: Session, row: ExtractedField) -> ExtractedField:
     return row
 
 
+def get_evaluation(db: Session, document_id: uuid.UUID) -> LetterEvaluation | None:
+    return db.scalars(select(LetterEvaluation).where(LetterEvaluation.document_id == document_id)).first()
+
+
+def replace_evaluation(db: Session, row: LetterEvaluation) -> None:
+    db.execute(delete(LetterEvaluation).where(LetterEvaluation.document_id == row.document_id))
+    db.add(row)
+
+
 def delete_for_document(db: Session, document_id: uuid.UUID) -> None:
+    db.execute(delete(LetterEvaluation).where(LetterEvaluation.document_id == document_id))
     db.execute(delete(ExtractedField).where(ExtractedField.document_id == document_id))
     db.execute(delete(DocumentJob).where(DocumentJob.document_id == document_id))

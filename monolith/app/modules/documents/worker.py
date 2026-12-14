@@ -1,4 +1,5 @@
-"""Background worker: sends uploaded documents to the OCR service and stores the values.
+"""Background worker: sends uploaded documents to the OCR service, and motivational letters to
+the AI evaluation service, and stores the results.
 
 Run next to the web process:
 
@@ -13,13 +14,14 @@ from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (every model, so foreign keys to other modules' tables resolve)
 from app.db import SessionLocal
+from app.integrations.ai_evaluation import AiEvaluationClient, get_ai_evaluation_client
 from app.integrations.errors import ServiceError
 from app.integrations.ocr import OcrClient, get_ocr_client
 from app.modules.documents import repository
 from app.modules.documents.models import Document, ProcessingStatus
 from app.modules.documents.storage import DocumentStorage, get_storage
 from app.modules.extraction import service as extraction
-from app.modules.extraction.models import DocumentJob, JobStatus
+from app.modules.extraction.models import DocumentJob, JobKind, JobStatus
 
 log = logging.getLogger("documents.worker")
 
@@ -50,7 +52,9 @@ def recover_stuck_jobs(db: Session) -> None:
         db.commit()
 
 
-def run_once(db: Session, storage: DocumentStorage, ocr: OcrClient) -> bool:
+def run_once(
+    db: Session, storage: DocumentStorage, ocr: OcrClient, letters: AiEvaluationClient
+) -> bool:
     """Process one due job. False if there was none."""
     recover_stuck_jobs(db)
 
@@ -58,8 +62,8 @@ def run_once(db: Session, storage: DocumentStorage, ocr: OcrClient) -> bool:
     if job is None:
         db.commit()
         return False
-    job_id, document_id = job.id, job.document_id
-    db.commit()  # the job is "processing" now; nothing stays locked while OCR runs
+    job_id, document_id, kind = job.id, job.document_id, job.kind
+    db.commit()  # the job is "processing" now; nothing stays locked while the service runs
 
     locked = _lock(db, document_id, job_id)
     if locked is None:  # the document was deleted in the meantime
@@ -68,28 +72,37 @@ def run_once(db: Session, storage: DocumentStorage, ocr: OcrClient) -> bool:
     document, _ = locked
     document.processing_status = ProcessingStatus.PROCESSING
     storage_key, doc_type, mime_type = document.storage_key, document.doc_type, document.mime_type
+    filename = document.original_filename
     db.commit()
 
     result, error = None, None
     try:
-        result = ocr.process(str(document_id), doc_type, mime_type, storage.read(storage_key))
+        content = storage.read(storage_key)
+        if kind == JobKind.LETTER_EVALUATION:
+            result = letters.evaluate_letter(content, filename)
+        else:
+            result = ocr.process(str(document_id), doc_type, mime_type, content)
     except ServiceError as exc:
         error = exc
     except FileNotFoundError:
         error = ServiceError("storage", 500, "file_missing", "The stored file is missing.", False)
     except Exception as exc:  # e.g. an answer the client cannot read: fail now, do not leave it "processing"
-        log.exception("OCR call failed for document %s", document_id)
-        error = ServiceError("ocr", 500, "unexpected_error", str(exc), False)
+        log.exception("%s call failed for document %s", kind, document_id)
+        error = ServiceError(kind, 500, "unexpected_error", str(exc), False)
 
     locked = _lock(db, document_id, job_id)
-    if locked is None:  # deleted, or given up on as stuck, while OCR was running
+    if locked is None:  # deleted, or given up on as stuck, while the service was running
         db.rollback()
         return True
     document, job = locked
 
     if error is not None:
-        log.warning("OCR failed for document %s: %s", document_id, error)
+        log.warning("%s failed for document %s: %s", kind, document_id, error)
         _fail(db, document, job, error)
+    elif kind == JobKind.LETTER_EVALUATION:
+        extraction.save_evaluation(db, document_id, result)
+        extraction.finish(db, job, JobStatus.SUCCEEDED)
+        document.processing_status = ProcessingStatus.SUCCEEDED
     else:
         issues: dict[str, list[str]] = {}
         for issue in result.field_issues:
@@ -106,13 +119,13 @@ def run_once(db: Session, storage: DocumentStorage, ocr: OcrClient) -> bool:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    storage, ocr = get_storage(), get_ocr_client()
+    storage, ocr, letters = get_storage(), get_ocr_client(), get_ai_evaluation_client()
     log.info("Worker started")
     try:
         while True:
             try:
                 with SessionLocal() as db:
-                    worked = run_once(db, storage, ocr)
+                    worked = run_once(db, storage, ocr, letters)
             except Exception:
                 # A job left in processing is picked up again by recover_stuck_jobs.
                 log.exception("Worker step failed")
@@ -123,6 +136,7 @@ def main() -> None:
         log.info("Worker stopped")
     finally:
         ocr.close()
+        letters.close()
 
 
 if __name__ == "__main__":

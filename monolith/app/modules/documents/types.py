@@ -1,10 +1,11 @@
-"""Per document type: whether it goes through OCR and which fields it has (architecture 4.1.2)."""
+"""Per document type: whether it is read automatically and which fields it has (architecture 4.1.2)."""
 
 import re
 from datetime import date
 from enum import StrEnum
 
 from app.modules.documents.models import DocumentType
+from app.modules.extraction.models import JobKind
 
 
 class Extraction(StrEnum):
@@ -21,8 +22,11 @@ EXTRACTION = {
     DocumentType.PLACEMENT_FORM: Extraction.NEVER,
     DocumentType.ADDRESS_REGISTRATION: Extraction.NEVER,
     DocumentType.MEDICAL: Extraction.NEVER,  # never leaves the monolith (FR-19)
-    DocumentType.MOTIVATIONAL_LETTER: Extraction.NEVER,
+    DocumentType.MOTIVATIONAL_LETTER: Extraction.REQUIRED,
 }
+
+# Which service reads the document: the AI evaluation service scores letters, OCR reads the rest.
+JOB_KINDS = {DocumentType.MOTIVATIONAL_LETTER: JobKind.LETTER_EVALUATION}
 
 FIELDS: dict[str, tuple[str, ...]] = {
     DocumentType.STUDENT_STATUS_CERTIFICATE: ("full_name", "faculty_number", "specialty", "course"),

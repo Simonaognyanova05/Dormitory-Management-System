@@ -68,7 +68,17 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
 };
 
 /** Types the OCR service reads, mirroring EXTRACTION in monolith/app/modules/documents/types.py. */
-export const OCR_TYPES: DocumentType[] = ["student_status_certificate", "placement_order"];
+/** Read automatically on upload: by OCR, or for the letter by the AI evaluation service. */
+export const AUTO_READ_TYPES: DocumentType[] = ["student_status_certificate", "placement_order", "motivational_letter"];
+
+export const ELIGIBILITY_LABELS: Record<string, { label: string; color: string }> = {
+  all_conditions_indicated_as_met: { label: "All conditions met, according to the letter", color: "green" },
+  not_eligible_according_to_letter: { label: "Not eligible, according to the letter", color: "red" },
+  manual_review: { label: "Needs manual review", color: "orange" },
+  met: { label: "Met", color: "green" },
+  not_met: { label: "Not met", color: "red" },
+  unknown: { label: "Unknown", color: "gray" },
+};
 
 export const PROCESSING_LABELS: Record<ProcessingStatus, { label: string; color: string }> = {
   not_applicable: { label: "Stored", color: "gray" },

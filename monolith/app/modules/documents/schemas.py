@@ -29,6 +29,16 @@ class FieldOut(BaseModel):
     issues: list[str]  # missing, invalid_format, uncertain
 
 
+class EvaluationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    overall_score: float
+    eligibility_result: str
+    scores: dict[str, dict]  # per criterion: criterion, score (1-5), confidence
+    eligibility: dict[str, dict]  # per condition: requirement, status, description, confidence
+    created_at: datetime
+
+
 class FieldValue(BaseModel):
     name: str
     value: str = Field(max_length=300)

@@ -1,9 +1,18 @@
-import { Alert, Anchor, Badge, Button, Card, FileInput, Group, Loader, Select, SimpleGrid, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Card, FileInput, Group, Loader, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiError } from "../api/client";
-import type { DocumentField, DocumentInfo, DocumentType } from "../api/types";
-import { DOCUMENT_TYPE_LABELS, FIELD_LABELS, ISSUE_LABELS, OCR_TYPES, PROCESSING_LABELS, formatDate } from "../labels";
+import type { DocumentField, DocumentInfo, DocumentType, LetterEvaluation } from "../api/types";
+import { useUser } from "../auth/AuthContext";
+import {
+  AUTO_READ_TYPES,
+  DOCUMENT_TYPE_LABELS,
+  ELIGIBILITY_LABELS,
+  FIELD_LABELS,
+  ISSUE_LABELS,
+  PROCESSING_LABELS,
+  formatDate,
+} from "../labels";
 import { ErrorAlert } from "./common";
 
 const TYPES_WITH_FIELDS: DocumentType[] = [
@@ -142,7 +151,9 @@ function DocumentCard({
   const [busy, setBusy] = useState(false);
   const status = PROCESSING_LABELS[document.processing_status];
   const running = RUNNING.has(document.processing_status);
-  const canReadAgain = editable && OCR_TYPES.includes(document.doc_type) && !running;
+  const canReadAgain = editable && AUTO_READ_TYPES.includes(document.doc_type) && !running;
+  const isLetter = document.doc_type === "motivational_letter";
+  const isAdmin = useUser().role === "admin";
 
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
@@ -182,8 +193,8 @@ function DocumentCard({
       {document.processing_status === "failed" && (
         <Alert color="red" variant="light" mb="xs">
           The document could not be read automatically
-          {document.extraction_error ? ` (${document.extraction_error})` : ""}. The file is kept: enter the
-          values below by hand, or try again.
+          {document.extraction_error ? ` (${document.extraction_error})` : ""}. The file is kept:{" "}
+          {isLetter ? "try again later." : "enter the values below by hand, or try again."}
         </Alert>
       )}
       {document.extraction_warning === "document_type_mismatch" && (
@@ -197,6 +208,8 @@ function DocumentCard({
       {TYPES_WITH_FIELDS.includes(document.doc_type) && !running && (
         <FieldsForm document={document} editable={editable} onConfirmed={onConfirmed} />
       )}
+
+      {isLetter && isAdmin && document.processing_status === "succeeded" && <EvaluationView documentId={document.id} />}
 
       {editable && (
         <Group mt="sm" gap="xs">
@@ -288,6 +301,51 @@ function FieldsForm({
           <ErrorAlert error={fieldErrors.length ? null : error} />
         </Group>
       )}
+    </Stack>
+  );
+}
+
+/** The AI evaluation of a motivational letter, for admins. An aid: the conditions need official documents. */
+function EvaluationView({ documentId }: { documentId: string }) {
+  const [evaluation, setEvaluation] = useState<LetterEvaluation | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    api.getEvaluation(documentId).then(setEvaluation).catch(setError);
+  }, [documentId]);
+
+  if (!evaluation) return error ? <ErrorAlert error={error} /> : <Loader size="sm" />;
+  const result = ELIGIBILITY_LABELS[evaluation.eligibility_result];
+
+  return (
+    <Stack gap="xs">
+      <Group gap="xs">
+        <Text fw={500}>AI score: {evaluation.overall_score.toFixed(2)} / 5</Text>
+        <Badge color={result.color} variant="light">{result.label}</Badge>
+      </Group>
+      <Table withRowBorders={false} verticalSpacing={2}>
+        <Table.Tbody>
+          {Object.entries(evaluation.scores).map(([key, s]) => (
+            <Table.Tr key={key}>
+              <Table.Td>{s.criterion}</Table.Td>
+              <Table.Td>{s.score.toFixed(1)}</Table.Td>
+            </Table.Tr>
+          ))}
+          {Object.entries(evaluation.eligibility).map(([key, e]) => (
+            <Table.Tr key={key}>
+              <Table.Td>{e.requirement}</Table.Td>
+              <Table.Td>
+                <Badge size="sm" variant="light" color={ELIGIBILITY_LABELS[e.status].color}>
+                  {ELIGIBILITY_LABELS[e.status].label}
+                </Badge>
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      <Text size="xs" c="dimmed">
+        Assessed from the letter alone. Check the conditions against official documents.
+      </Text>
     </Stack>
   );
 }

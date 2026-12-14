@@ -22,7 +22,7 @@ app/
   common/          error format, pagination, model helpers
   integrations/    HTTP clients for the other services
     ocr.py           OCR service (../ocr-service)
-    ai_evaluation.py motivational letter evaluation (AI-evaluation-of-motivational-letters branch)
+    ai_evaluation.py motivational letter evaluation (../ai-evaluation)
   modules/
     identity/      registration, login, sessions, roles
     applications/  application lifecycle and history

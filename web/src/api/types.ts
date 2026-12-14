@@ -146,6 +146,14 @@ export interface DocumentField {
   issues: ("missing" | "invalid_format" | "uncertain")[];
 }
 
+export interface LetterEvaluation {
+  overall_score: number;
+  eligibility_result: "not_eligible_according_to_letter" | "all_conditions_indicated_as_met" | "manual_review";
+  scores: Record<string, { criterion: string; score: number }>;
+  eligibility: Record<string, { requirement: string; status: "met" | "not_met" | "unknown"; description: string }>;
+  created_at: string;
+}
+
 export interface Occupancy {
   capacity: number;
   occupied: number;

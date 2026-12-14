@@ -42,7 +42,7 @@ export function NotificationsPage() {
       )}
       {data?.items.length === 0 && <Text c="dimmed">No notifications yet.</Text>}
       {data?.items.map((n) => (
-        <Card key={n.id} withBorder padding="md" bg={n.read_at ? undefined : "blue.0"}>
+        <Card key={n.id} withBorder padding="md" bg={n.read_at ? undefined : "var(--mantine-primary-color-light)"}>
           <Text size="sm" fw={n.read_at ? undefined : 500}>{n.message}</Text>
           <Text size="xs" c="dimmed">{formatDate(n.created_at)}</Text>
         </Card>

@@ -13,11 +13,12 @@ from app.config import get_settings
 from app.modules.applications import service as applications_service
 from app.modules.documents import repository
 from app.modules.documents.models import Document, DocumentType, ProcessingStatus, ReviewStatus
-from app.modules.documents.schemas import DocumentOut, FieldOut, FieldValue
+from app.modules.documents.schemas import DocumentOut, EvaluationOut, FieldOut, FieldValue
 from app.modules.documents.storage import DocumentStorage
 from app.modules.documents.types import (
     EXTRACTION,
     FIELDS,
+    JOB_KINDS,
     PROFILE_FIELDS,
     SENSITIVE,
     VALIDATORS,
@@ -25,6 +26,7 @@ from app.modules.documents.types import (
     sniff_mime_type,
 )
 from app.modules.extraction import service as extraction
+from app.modules.extraction.models import JobKind
 from app.modules.identity import service as identity_service
 from app.modules.identity.models import Role, User
 
@@ -35,6 +37,11 @@ log = logging.getLogger("documents")
 class FileTooLarge(ApiError):
     def __init__(self, limit_mb: int) -> None:
         super().__init__(413, "file_too_large", f"The file is larger than {limit_mb} MB.")
+
+
+class LetterNotPdf(ApiError):
+    def __init__(self) -> None:
+        super().__init__(415, "unsupported_file", "Upload the motivational letter as a PDF.")
 
 
 class UnsupportedFile(ApiError):
@@ -105,6 +112,8 @@ class DocumentService:
         mime_type = sniff_mime_type(content, filename)
         if mime_type is None:
             raise UnsupportedFile()
+        if doc_type == DocumentType.MOTIVATIONAL_LETTER and mime_type != "application/pdf":
+            raise LetterNotPdf()
 
         extraction_mode = EXTRACTION[doc_type]
         status = {
@@ -131,7 +140,7 @@ class DocumentService:
                 ),
             )
             if extraction_mode == Extraction.REQUIRED:
-                extraction.enqueue(self.db, document.id)
+                extraction.enqueue(self.db, document.id, JOB_KINDS.get(doc_type, JobKind.OCR))
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -172,10 +181,17 @@ class DocumentService:
             raise Conflict("not_extractable", "This document type is not read automatically.")
         if extraction.is_running(self.db, document.id):
             raise Conflict("already_running", "The document is already being read.")
-        extraction.enqueue(self.db, document.id)
+        extraction.enqueue(self.db, document.id, JOB_KINDS.get(document.doc_type, JobKind.OCR))
         document.processing_status = ProcessingStatus.PENDING
         self.db.commit()
         return document
+
+    def evaluation(self, actor: User, document_id: uuid.UUID) -> EvaluationOut:
+        document = self._get(actor, document_id)
+        row = extraction.evaluation_of(self.db, document.id)
+        if row is None:
+            raise NotFound("This document has no evaluation.")
+        return EvaluationOut.model_validate(row)
 
     def fields(self, actor: User, document_id: uuid.UUID) -> list[FieldOut]:
         document = self._get(actor, document_id)

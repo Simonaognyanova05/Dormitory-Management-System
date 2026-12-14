@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 
 from app.config import get_settings
 from app.modules.documents.models import DocumentType
-from app.modules.documents.schemas import ConfirmFields, DocumentOut, FieldOut
+from app.modules.documents.schemas import ConfirmFields, DocumentOut, EvaluationOut, FieldOut
 from app.modules.documents.service import DocumentService
 from app.modules.documents.storage import DocumentStorage, get_storage
-from app.modules.identity.dependencies import DbSession, LoggedIn
+from app.modules.identity.dependencies import AdminOnly, DbSession, LoggedIn
 
 router = APIRouter(tags=["documents"])
 
@@ -93,6 +93,12 @@ def start_extraction(document_id: uuid.UUID, current: LoggedIn, db: DbSession, s
     """Read the document automatically: on request, or again after a failure (student)."""
     service = DocumentService(db, storage)
     return service.out([service.start_extraction(current.user, document_id)])[0]
+
+
+@router.get("/documents/{document_id}/evaluation", response_model=EvaluationOut, responses=ERRORS)
+def get_evaluation(document_id: uuid.UUID, current: AdminOnly, db: DbSession, storage: Storage):
+    """The AI evaluation of a motivational letter. An aid, not a decision."""
+    return DocumentService(db, storage).evaluation(current.user, document_id)
 
 
 @router.get("/documents/{document_id}/fields", response_model=list[FieldOut], responses=ERRORS)

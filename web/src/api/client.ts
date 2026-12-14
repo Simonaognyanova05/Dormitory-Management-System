@@ -11,6 +11,7 @@ import type {
   ApplicationSummary,
   ApplicationUpdate,
   FieldError,
+  LetterEvaluation,
   MissingItem,
   NotificationPage,
   Page,
@@ -140,6 +141,7 @@ export const api = {
   },
   deleteDocument: (id: string) => request<void>("DELETE", `/documents/${id}`),
   startExtraction: (id: string) => request<DocumentInfo>("POST", `/documents/${id}/extraction`),
+  getEvaluation: (id: string) => request<LetterEvaluation>("GET", `/documents/${id}/evaluation`),
   getFields: (id: string) => request<DocumentField[]>("GET", `/documents/${id}/fields`),
   confirmFields: (id: string, fields: { name: string; value: string }[]) =>
     request<DocumentField[]>("PUT", `/documents/${id}/fields`, { fields }),

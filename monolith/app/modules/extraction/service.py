@@ -1,4 +1,5 @@
-"""OCR jobs and extracted values. The caller (the documents module) commits.
+"""OCR and letter evaluation jobs, their results, and confirmed values. The caller (the documents
+module) commits.
 
 A job is one attempt. A retryable failure adds the next attempt with a delay;
 after MAX_ATTEMPTS in a run the document is marked failed and the student can enter
@@ -12,8 +13,16 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.integrations import ai_evaluation
 from app.modules.extraction import repository
-from app.modules.extraction.models import DocumentJob, ExtractedField, FieldState, JobStatus
+from app.modules.extraction.models import (
+    DocumentJob,
+    ExtractedField,
+    FieldState,
+    JobKind,
+    JobStatus,
+    LetterEvaluation,
+)
 
 MAX_ATTEMPTS = 3
 RETRY_DELAYS = (timedelta(seconds=5), timedelta(seconds=20))
@@ -21,11 +30,11 @@ STUCK_AFTER = timedelta(minutes=2)
 CONFIRMED_STATES = (FieldState.CONFIRMED, FieldState.CORRECTED)
 
 
-def enqueue(db: Session, document_id: uuid.UUID) -> DocumentJob:
+def enqueue(db: Session, document_id: uuid.UUID, kind: JobKind = JobKind.OCR) -> DocumentJob:
     """Start a new run: its first attempt takes the next free block of attempt numbers."""
     last = repository.last_attempt_no(db, document_id)
     first_of_next_block = -(-last // MAX_ATTEMPTS) * MAX_ATTEMPTS + 1
-    return repository.add_job(db, document_id, first_of_next_block, datetime.now(UTC))
+    return repository.add_job(db, document_id, kind, first_of_next_block, datetime.now(UTC))
 
 
 def is_running(db: Session, document_id: uuid.UUID) -> bool:
@@ -74,7 +83,8 @@ def fail(
     delay = RETRY_DELAYS[attempt_in_run - 1]
     if retry_after is not None:
         delay = max(delay, timedelta(seconds=retry_after))
-    repository.add_job(db, job.document_id, job.attempt_no + 1, datetime.now(UTC) + delay)
+    run_after = datetime.now(UTC) + delay
+    repository.add_job(db, job.document_id, job.kind, job.attempt_no + 1, run_after)
     return True
 
 
@@ -101,6 +111,27 @@ def save_result(
             for name, value in fields.items()
         ],
     )
+
+
+def save_evaluation(
+    db: Session, document_id: uuid.UUID, result: ai_evaluation.LetterEvaluation
+) -> None:
+    """Store a letter's evaluation, replacing an earlier one."""
+    data = result.model_dump(mode="json")
+    repository.replace_evaluation(
+        db,
+        LetterEvaluation(
+            document_id=document_id,
+            overall_score=result.overall_score,
+            eligibility_result=result.eligibility_result,
+            scores=data["evaluation"],
+            eligibility=data["eligibility"],
+        ),
+    )
+
+
+def evaluation_of(db: Session, document_id: uuid.UUID) -> LetterEvaluation | None:
+    return repository.get_evaluation(db, document_id)
 
 
 def fields_of(db: Session, document_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[ExtractedField]]:

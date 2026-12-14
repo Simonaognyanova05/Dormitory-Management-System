@@ -2,12 +2,10 @@
 University Dormitory Motivational Letter Evaluation API
 
 Receives a text-based PDF containing a Bulgarian motivational letter,
-extracts its text, sends it to Jev-1.13, and returns an evaluation.
+extracts its text, sends it to Jev (https://docs.typesafe.ai), and
+returns an evaluation.
 
 IMPORTANT:
-- The Jev request/response schema below follows the integration structure
-  used in the accompanying prototype. Verify the exact field names and
-  response envelope against your Jev account/API documentation.
 - Eligibility is assessed only from claims in the letter. It is NOT proof
   of residence, property ownership, or university enrolment.
 - Scanned/image-only PDFs need OCR; this prototype reports that no text
@@ -27,9 +25,9 @@ load_dotenv()
 JEV_API_KEY = os.getenv("JEV_API_KEY")
 JEV_API_URL = os.getenv(
     "JEV_API_URL",
-    "https://api.defapi.org/api/v1/decisions",
+    "https://api.typesafe.ai/v1/systemone",
 )
-JEV_MODEL = "typesafe/jev-1.13"
+JEV_MODEL = "jev-latest"
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 MAX_PAGES = 20
@@ -213,11 +211,10 @@ async def evaluate_with_jev(letter_text: str) -> dict[str, Any]:
 
 
 def process_evaluation(jev_response: dict[str, Any]) -> dict[str, Any]:
-    """
-    Convert the prototype Jev response to the service response.
+    """Convert the Jev response, {model, answers, usage}, to the service response.
 
-    This expects an 'answers' object containing score and choice answers.
-    Adjust this adapter if the actual Jev response uses a different envelope.
+    A score answer is the expected level index, 0 to len(criteria) - 1 (0-4 here),
+    so 1 is added to give 1-5.
     """
     answers = jev_response.get("answers")
 
@@ -225,8 +222,7 @@ def process_evaluation(jev_response: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(
             status_code=502,
             detail=(
-                "Unexpected Jev response: missing 'answers' object. "
-                "Inspect the API response and update process_evaluation()."
+                "Unexpected Jev response: missing 'answers' object."
             ),
         )
 
@@ -235,7 +231,7 @@ def process_evaluation(jev_response: dict[str, Any]) -> dict[str, Any]:
     for key, criterion_name in EVALUATION_CRITERIA.items():
         answer = answers.get(key)
 
-        if not isinstance(answer, dict) or answer.get("type") != "score":
+        if not isinstance(answer, dict):
             raise HTTPException(
                 status_code=502,
                 detail=f"Missing or invalid Jev score for '{key}'.",
@@ -249,15 +245,10 @@ def process_evaluation(jev_response: dict[str, Any]) -> dict[str, Any]:
                 detail=f"Jev returned an invalid score for '{key}'.",
             ) from exc
 
-        # This conversion assumes Jev returns scores on a 0-4 scale.
-        # If Jev returns 1-5 directly, remove the +1 conversion.
-        if not 0 <= raw_score <= 4:
+        if not 0 <= raw_score <= len(SCORE_LEVELS) - 1:
             raise HTTPException(
                 status_code=502,
-                detail=(
-                    f"Jev score for '{key}' was outside the expected "
-                    "0-4 range. Check the model's score scale."
-                ),
+                detail=f"Jev score for '{key}' was outside 0-{len(SCORE_LEVELS) - 1}.",
             )
 
         scores[key] = {
@@ -272,7 +263,7 @@ def process_evaluation(jev_response: dict[str, Any]) -> dict[str, Any]:
     for key, rule in ELIGIBILITY_RULES.items():
         answer = answers.get(f"eligibility_{key}")
 
-        if not isinstance(answer, dict) or answer.get("type") != "choice":
+        if not isinstance(answer, dict):
             raise HTTPException(
                 status_code=502,
                 detail=f"Missing or invalid eligibility result: '{key}'.",
@@ -313,7 +304,6 @@ def process_evaluation(jev_response: dict[str, Any]) -> dict[str, Any]:
         "eligibility_result": eligibility_result,
         "jev_metadata": {
             "model": jev_response.get("model", JEV_MODEL),
-            "task_id": jev_response.get("task_id"),
             "usage": jev_response.get("usage"),
         },
         "notice": (

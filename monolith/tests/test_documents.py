@@ -1,5 +1,5 @@
-"""Tests for document checks, extraction jobs and the OCR worker. No database or OCR service:
-the repositories are in-memory fakes and the OCR service is an httpx mock."""
+"""Tests for document checks, extraction jobs and the worker. No database or other services:
+the repositories are in-memory fakes and the OCR and AI evaluation services are httpx mocks."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
+from app.integrations.ai_evaluation import AiEvaluationClient
 from app.integrations.ocr import OcrClient
 from app.modules.documents import repository as documents_repo
 from app.modules.documents import service as documents_service
@@ -16,7 +17,7 @@ from app.modules.documents.storage import DocumentStorage
 from app.modules.documents.types import VALIDATORS, sniff_mime_type
 from app.modules.extraction import repository as extraction_repo
 from app.modules.extraction import service as extraction
-from app.modules.extraction.models import DocumentJob, ExtractedField, FieldState, JobStatus
+from app.modules.extraction.models import DocumentJob, ExtractedField, FieldState, JobKind, JobStatus
 
 PDF = b"%PDF-1.4 test"
 PNG = b"\x89PNG\r\n\x1a\n rest"
@@ -73,12 +74,14 @@ class Store:
         self.documents: dict[uuid.UUID, Document] = {}
         self.jobs: list[DocumentJob] = []
         self.fields: list[ExtractedField] = []
+        self.evaluations: dict[uuid.UUID, object] = {}
 
-    def add_document(self, storage: DocumentStorage, content: bytes = PDF, application_id=None) -> Document:
+    def add_document(self, storage: DocumentStorage, content: bytes = PDF, application_id=None,
+                     doc_type="student_status_certificate") -> Document:
         document = Document(
             id=uuid.uuid4(),
             application_id=application_id or uuid.uuid4(),
-            doc_type="student_status_certificate",
+            doc_type=doc_type,
             original_filename="c.pdf",
             storage_key=storage.save(content),
             mime_type="application/pdf",
@@ -100,8 +103,8 @@ class Store:
 
     # extraction.repository
 
-    def add_job(self, db, document_id, attempt_no, run_after):
-        job = DocumentJob(id=uuid.uuid4(), document_id=document_id, kind="ocr",
+    def add_job(self, db, document_id, kind, attempt_no, run_after):
+        job = DocumentJob(id=uuid.uuid4(), document_id=document_id, kind=kind,
                           attempt_no=attempt_no, status=JobStatus.PENDING, run_after=run_after)
         self.jobs.append(job)
         return job
@@ -134,7 +137,14 @@ class Store:
         self.fields.append(row)
         return row
 
+    def get_evaluation(self, db, document_id):
+        return self.evaluations.get(document_id)
+
+    def replace_evaluation(self, db, row):
+        self.evaluations[row.document_id] = row
+
     def delete_for_document(self, db, document_id):
+        self.evaluations.pop(document_id, None)
         self.fields = [f for f in self.fields if f.document_id != document_id]
         self.jobs = [j for j in self.jobs if j.document_id != document_id]
 
@@ -151,7 +161,8 @@ def store(monkeypatch) -> Store:
     monkeypatch.setattr(documents_repo, "get_document", fake.get_document)
     monkeypatch.setattr(documents_repo, "list_documents", fake.list_documents)
     for name in ("add_job", "last_attempt_no", "latest_job", "get_job", "claim_next",
-                 "stuck_jobs", "list_fields", "replace_fields", "add_field", "delete_for_document"):
+                 "stuck_jobs", "list_fields", "replace_fields", "add_field", "get_evaluation",
+                 "replace_evaluation", "delete_for_document"):
         monkeypatch.setattr(extraction_repo, name, getattr(fake, name))
     return fake
 
@@ -168,6 +179,21 @@ def ocr_returning(status_code: int, body: dict, calls: list | None = None) -> Oc
         return httpx.Response(status_code, json=body)
 
     return OcrClient("http://ocr", "token", 5, transport=httpx.MockTransport(handler))
+
+
+def letters_returning(status_code: int, body: dict) -> AiEvaluationClient:
+    transport = httpx.MockTransport(lambda request: httpx.Response(status_code, json=body))
+    return AiEvaluationClient("http://ai", 5, transport=transport)
+
+
+NO_LETTERS = letters_returning(500, {})
+
+LETTER_RESULT = {
+    "evaluation": {"clarity": {"criterion": "Яснота", "score": 4.0, "confidence": 0.8}},
+    "overall_score": 4.0,
+    "eligibility": {"residence": {"requirement": "Местоживеене", "status": "met", "description": "-"}},
+    "eligibility_result": "manual_review",
+}
 
 
 def certificate_result(document: Document, partial: bool = False) -> dict:
@@ -267,7 +293,8 @@ def test_worker_stores_a_completed_result(store, storage):
     extraction.enqueue(FakeDb(), document.id)
     calls = []
 
-    assert worker.run_once(FakeDb(), storage, ocr_returning(200, certificate_result(document), calls))
+    ocr = ocr_returning(200, certificate_result(document), calls)
+    assert worker.run_once(FakeDb(), storage, ocr, NO_LETTERS)
 
     assert document.processing_status == ProcessingStatus.SUCCEEDED
     assert store.jobs[0].status == JobStatus.SUCCEEDED
@@ -275,14 +302,15 @@ def test_worker_stores_a_completed_result(store, storage):
         "full_name": "Иван Петров", "faculty_number": "121220045", "specialty": "КСТ", "course": "2",
     }
     assert len(calls) == 1
-    assert not worker.run_once(FakeDb(), storage, ocr_returning(200, {}))  # nothing left to do
+    assert not worker.run_once(FakeDb(), storage, ocr_returning(200, {}), NO_LETTERS)  # nothing left to do
 
 
 def test_worker_keeps_issues_of_a_partial_result(store, storage):
     document = store.add_document(storage)
     extraction.enqueue(FakeDb(), document.id)
 
-    worker.run_once(FakeDb(), storage, ocr_returning(200, certificate_result(document, partial=True)))
+    ocr = ocr_returning(200, certificate_result(document, partial=True))
+    worker.run_once(FakeDb(), storage, ocr, NO_LETTERS)
 
     specialty = next(f for f in store.fields if f.field_name == "specialty")
     assert document.processing_status == ProcessingStatus.PARTIAL
@@ -294,7 +322,7 @@ def test_worker_flags_a_different_kind_of_document(store, storage):
     extraction.enqueue(FakeDb(), document.id)
     answer = certificate_result(document) | {"detectedDocumentType": "placement_order"}
 
-    worker.run_once(FakeDb(), storage, ocr_returning(200, answer))
+    worker.run_once(FakeDb(), storage, ocr_returning(200, answer), NO_LETTERS)
 
     assert document.processing_status == ProcessingStatus.PARTIAL
     assert extraction.last_warning(FakeDb(), document.id) == "document_type_mismatch"
@@ -304,7 +332,7 @@ def test_worker_schedules_a_retry_when_the_service_is_down(store, storage):
     document = store.add_document(storage)
     extraction.enqueue(FakeDb(), document.id)
 
-    worker.run_once(FakeDb(), storage, ocr_error("provider_unavailable", retryable=True))
+    worker.run_once(FakeDb(), storage, ocr_error("provider_unavailable", retryable=True), NO_LETTERS)
 
     assert [(j.attempt_no, j.status) for j in store.jobs] == [(1, JobStatus.FAILED), (2, JobStatus.PENDING)]
     assert document.processing_status == ProcessingStatus.PENDING
@@ -314,7 +342,8 @@ def test_worker_gives_up_on_a_permanent_error(store, storage):
     document = store.add_document(storage)
     extraction.enqueue(FakeDb(), document.id)
 
-    worker.run_once(FakeDb(), storage, ocr_error("unreadable_document", retryable=False, status_code=422))
+    ocr = ocr_error("unreadable_document", retryable=False, status_code=422)
+    worker.run_once(FakeDb(), storage, ocr, NO_LETTERS)
 
     assert document.processing_status == ProcessingStatus.FAILED
     assert extraction.last_error(FakeDb(), document.id) == "unreadable_document"
@@ -325,7 +354,7 @@ def test_worker_fails_the_attempt_on_an_unexpected_ocr_answer(store, storage):
     document = store.add_document(storage)
     extraction.enqueue(FakeDb(), document.id)
 
-    worker.run_once(FakeDb(), storage, ocr_returning(200, {"documentId": "only this"}))
+    worker.run_once(FakeDb(), storage, ocr_returning(200, {"documentId": "only this"}), NO_LETTERS)
 
     assert document.processing_status == ProcessingStatus.FAILED
     assert extraction.last_error(FakeDb(), document.id) == "unexpected_error"
@@ -339,7 +368,8 @@ def test_worker_ignores_the_result_of_a_job_given_up_on_meanwhile(store, storage
         job.status = JobStatus.FAILED  # stuck-job recovery by another worker
         return httpx.Response(200, json=certificate_result(document))
 
-    worker.run_once(FakeDb(), storage, OcrClient("http://ocr", "t", 5, transport=httpx.MockTransport(handler)))
+    ocr = OcrClient("http://ocr", "t", 5, transport=httpx.MockTransport(handler))
+    worker.run_once(FakeDb(), storage, ocr, NO_LETTERS)
 
     assert store.fields == [] and job.status == JobStatus.FAILED
 
@@ -353,9 +383,34 @@ def test_worker_ignores_the_result_for_a_document_deleted_meanwhile(store, stora
         del store.documents[document.id]
         return httpx.Response(200, json=certificate_result(document))
 
-    worker.run_once(FakeDb(), storage, OcrClient("http://ocr", "t", 5, transport=httpx.MockTransport(handler)))
+    ocr = OcrClient("http://ocr", "t", 5, transport=httpx.MockTransport(handler))
+    worker.run_once(FakeDb(), storage, ocr, NO_LETTERS)
 
     assert store.fields == [] and store.jobs == []
+
+
+def test_worker_stores_a_letter_evaluation(store, storage):
+    document = store.add_document(storage, doc_type="motivational_letter")
+    extraction.enqueue(FakeDb(), document.id, JobKind.LETTER_EVALUATION)
+
+    worker.run_once(FakeDb(), storage, ocr_returning(500, {}), letters_returning(200, LETTER_RESULT))
+
+    evaluation = store.evaluations[document.id]
+    assert document.processing_status == ProcessingStatus.SUCCEEDED
+    assert (evaluation.overall_score, evaluation.eligibility_result) == (4.0, "manual_review")
+    assert evaluation.scores["clarity"]["score"] == 4.0
+    assert evaluation.eligibility["residence"]["status"] == "met"
+
+
+def test_letter_evaluation_retries_keep_their_kind(store, storage):
+    document = store.add_document(storage, doc_type="motivational_letter")
+    extraction.enqueue(FakeDb(), document.id, JobKind.LETTER_EVALUATION)
+
+    worker.run_once(FakeDb(), storage, ocr_returning(500, {}), letters_returning(504, {"detail": "timeout"}))
+
+    assert [(j.kind, j.status) for j in store.jobs] == [
+        (JobKind.LETTER_EVALUATION, JobStatus.FAILED), (JobKind.LETTER_EVALUATION, JobStatus.PENDING)]
+    assert document.processing_status == ProcessingStatus.PENDING
 
 
 def test_stuck_job_is_tried_again(store, storage):
