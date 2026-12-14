@@ -33,13 +33,13 @@ five quality scores plus three provisional eligibility assessments.
 7. Start the API:
 
    ```bash
-   python -m uvicorn main:app --reload
+   python -m uvicorn main:app --reload --port 8001
    ```
 
-8. Open `http://127.0.0.1:8000/docs`.
+8. Open `http://127.0.0.1:8001/docs`.
 9. Expand `POST /evaluate`, choose a PDF and click Execute.
 
-Health check: `http://127.0.0.1:8000/health`
+Health check: `http://127.0.0.1:8001/health`
 
 ## Fixed eligibility conditions
 
