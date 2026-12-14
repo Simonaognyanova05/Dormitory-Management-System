@@ -71,6 +71,19 @@ API docs: http://localhost:8000/docs
 
 For the web client, see [../web/README.md](../web/README.md).
 
+## Mock data
+
+For demos, fill the database with 100 mock students, applications in every status, three
+dormitories with rooms on several floors, and placements:
+
+```powershell
+python -m app.seed --password <password for every mock account>
+python -m app.seed --clear
+```
+
+Mock accounts are `admin@seed.example.com` and `student01@seed.example.com` to `student100@...`;
+mock dormitories end in "(демо)". Each run first removes the earlier mock data, and only that.
+
 ## Tests
 
 ```powershell

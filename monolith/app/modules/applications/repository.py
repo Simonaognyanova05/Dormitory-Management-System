@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -111,3 +111,15 @@ def list_history(db: Session, application_id: uuid.UUID) -> list[ApplicationStat
         .order_by(ApplicationStatusHistory.changed_at, ApplicationStatusHistory.id)
     )
     return list(db.scalars(query))
+
+
+def count_by_status(
+    db: Session, created_from: date | None = None, created_to: date | None = None
+) -> dict[str, int]:
+    """Applications per status, created within the given days (both inclusive)."""
+    query = select(Application.status, func.count()).group_by(Application.status)
+    if created_from is not None:
+        query = query.where(func.date(Application.created_at) >= created_from)
+    if created_to is not None:
+        query = query.where(func.date(Application.created_at) <= created_to)
+    return {status: count for status, count in db.execute(query)}

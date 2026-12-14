@@ -6,7 +6,7 @@ the TRANSITIONS table below (architecture document, section 4.1.1).
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -336,3 +336,11 @@ def _application_exists() -> Conflict:
         "application_exists",
         "You already have an application that is not rejected.",
     )
+
+
+def count_by_status(
+    db: Session, created_from: date | None = None, created_to: date | None = None
+) -> dict[ApplicationStatus, int]:
+    """Applications per status, every status included (FR-31)."""
+    found = repository.count_by_status(db, created_from, created_to)
+    return {status: found.get(status, 0) for status in ApplicationStatus}

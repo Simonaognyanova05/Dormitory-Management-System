@@ -176,6 +176,18 @@ export interface DormitoryDetail extends DormitorySummary {
   room_list: Room[];
 }
 
+export interface ApplicationsByStatus {
+  created_from: string | null;
+  created_to: string | null;
+  total: number;
+  statuses: { status: ApplicationStatus; count: number }[];
+}
+
+export interface OccupancyReport {
+  totals: Occupancy;
+  dormitories: DormitorySummary[];
+}
+
 export interface Placement {
   id: string;
   application_id: string;

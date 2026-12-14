@@ -8,12 +8,14 @@ import type {
   Placement,
   Room,
   ApplicationStatus,
+  ApplicationsByStatus,
   ApplicationSummary,
   ApplicationUpdate,
   FieldError,
   LetterEvaluation,
   MissingItem,
   NotificationPage,
+  OccupancyReport,
   Page,
   SessionInfo,
   User,
@@ -166,6 +168,10 @@ export const api = {
   listNotifications: (params: { page?: number; page_size?: number }) =>
     request<NotificationPage>("GET", `/notifications${query(params)}`),
   markNotificationsRead: () => request<void>("POST", "/notifications/read"),
+
+  applicationsByStatus: (params: { created_from?: string; created_to?: string }) =>
+    request<ApplicationsByStatus>("GET", `/reports/applications-by-status${query(params)}`),
+  occupancyReport: () => request<OccupancyReport>("GET", "/reports/occupancy"),
 
   /** Opened in a new tab: the session cookie goes along, the server checks access. */
   documentFileUrl: (id: string) => `/api/documents/${id}/file`,

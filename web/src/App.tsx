@@ -11,8 +11,8 @@ import { AdminDormitoriesPage } from "./pages/AdminDormitoriesPage";
 import { AdminDormitoryDetailPage } from "./pages/AdminDormitoryDetailPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { MyApplicationPage } from "./pages/MyApplicationPage";
+import { AdminReportsPage } from "./pages/AdminReportsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
 
 function homeFor(role: Role) {
   return role === "admin" ? "/admin/applications" : "/application";
@@ -61,7 +61,7 @@ export function App() {
         <Route path="/admin/dormitories/:id"
           element={<RequireUser role="admin"><AdminDormitoryDetailPage /></RequireUser>} />
         <Route path="/admin/reports"
-          element={<RequireUser role="admin"><PlaceholderPage title="Reports" module="reports" /></RequireUser>} />
+          element={<RequireUser role="admin"><AdminReportsPage /></RequireUser>} />
       </Route>
 
       <Route path="*" element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />} />

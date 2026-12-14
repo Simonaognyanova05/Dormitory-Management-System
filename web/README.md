@@ -75,7 +75,7 @@ every change again, so keep the two in step when the table changes.
 | `/admin/applications` | admin | done: list with search, status filter and pages |
 | `/admin/applications/:id` | admin | done: applicant's data, history, review actions |
 | `/notifications` | student | done: status changes made by an admin, unread count in the menu |
-| `/admin/reports` | admin | placeholder until the reports module exists |
+| `/admin/reports` | admin | done: floor plan of a dormitory (who is in which room, by floor), occupancy, applications by status with a date filter |
 
 Until the documents module exists, the backend reports the student status certificate as
 missing on every submission, so a student cannot submit yet.
