@@ -66,6 +66,18 @@ export interface ApplicationSummary {
   updated_at: string;
 }
 
+export interface Notification {
+  id: string;
+  application_id: string | null;
+  message: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationPage extends Page<Notification> {
+  unread: number;
+}
+
 export interface Page<T> {
   items: T[];
   page: number;

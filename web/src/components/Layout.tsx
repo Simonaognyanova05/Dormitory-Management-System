@@ -1,8 +1,9 @@
-import { AppShell, Burger, Button, Group, NavLink, Stack, Text, Title } from "@mantine/core";
+import { AppShell, Badge, Burger, Button, Group, NavLink, Stack, Text, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink as RouterLink, Outlet, useLocation } from "react-router-dom";
 
+import { api } from "../api/client";
 import { useAuth, useUser } from "../auth/AuthContext";
 import { ROLE_LABELS } from "../labels";
 import { ErrorAlert } from "./common";
@@ -16,7 +17,6 @@ const ADMIN_LINKS = [
   { to: "/admin/applications", label: "Applications" },
   { to: "/admin/dormitories", label: "Dormitories and rooms" },
   { to: "/admin/reports", label: "Reports" },
-  { to: "/notifications", label: "Notifications" },
 ];
 
 export function Layout() {
@@ -26,6 +26,12 @@ export function Layout() {
   const [logoutError, setLogoutError] = useState<unknown>(null);
   const location = useLocation();
   const links = user.role === "admin" ? ADMIN_LINKS : STUDENT_LINKS;
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    if (user.role !== "student") return;
+    api.listNotifications({ page_size: 1 }).then((p) => setUnread(p.unread), () => {});
+  }, [user.role, location.pathname]);
 
   return (
     <AppShell
@@ -66,6 +72,11 @@ export function Layout() {
             component={RouterLink}
             to={link.to}
             label={link.label}
+            rightSection={
+              link.to === "/notifications" && unread > 0 && !location.pathname.startsWith(link.to) ? (
+                <Badge size="sm" circle>{unread}</Badge>
+              ) : null
+            }
             active={location.pathname.startsWith(link.to)}
             onClick={close}
           />

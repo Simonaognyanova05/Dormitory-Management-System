@@ -25,6 +25,8 @@ from app.modules.documents import service as documents_service
 from app.modules.identity import repository as identity_repo
 from app.modules.identity.dependencies import CurrentUser, NotAuthenticated, get_current_user
 from app.modules.identity.models import Role, StudentProfile, User
+from app.modules.notifications import repository as notifications_repo
+from app.modules.notifications.models import Notification
 
 S = ApplicationStatus
 ALL_STATUSES = list(ApplicationStatus)
@@ -60,6 +62,7 @@ class Store:
         self.applications: dict[uuid.UUID, Application] = {}
         self.history: list[ApplicationStatusHistory] = []
         self.confirmed_docs: dict[uuid.UUID, set[str]] = {}
+        self.notifications: list[Notification] = []
         self._clock = datetime(2026, 12, 1, tzinfo=UTC)
 
     def now(self) -> datetime:
@@ -176,6 +179,23 @@ class Store:
     def list_history(self, db, application_id):
         return [h for h in self.history if h.application_id == application_id]
 
+    # notifications.repository
+
+    def add_notification(self, db, notification):
+        notification.id = uuid.uuid4()
+        notification.created_at = self.now()
+        self.notifications.append(notification)
+
+    def list_notifications(self, db, recipient_id, *, offset, limit):
+        mine = [n for n in reversed(self.notifications) if n.recipient_id == recipient_id]
+        unread = sum(n.read_at is None for n in mine)
+        return mine[offset : offset + limit], len(mine), unread
+
+    def mark_all_read(self, db, recipient_id):
+        for n in self.notifications:
+            if n.recipient_id == recipient_id and n.read_at is None:
+                n.read_at = self.now()
+
     # documents.service
 
     def confirmed_document_types(self, db, application_id):
@@ -205,6 +225,9 @@ def store(monkeypatch) -> Store:
     ):
         monkeypatch.setattr(app_repo, name, getattr(fake, name))
     monkeypatch.setattr(documents_service, "confirmed_document_types", fake.confirmed_document_types)
+    monkeypatch.setattr(notifications_repo, "add", fake.add_notification)
+    monkeypatch.setattr(notifications_repo, "list_for", fake.list_notifications)
+    monkeypatch.setattr(notifications_repo, "mark_all_read", fake.mark_all_read)
     return fake
 
 
@@ -501,6 +524,40 @@ def test_reject_saves_reason(client, store, student, admin, published):
     assert response.json()["decision_reason"] == "No free places"
     assert response.json()["history"][-1]["reason"] == "No free places"
     assert published[0].reason == "No free places"
+
+
+# Notifications (FR-11, FR-33)
+
+
+def test_student_is_notified_of_admin_changes_only(client, store, student, admin):
+    application = store.add_application(student, S.DRAFT)
+    ready_to_submit(store, application)
+    client.post(f"/api/applications/{application.id}/submit", headers=as_(student))
+    admin_change(client, admin, application, "under_review", reason=None)
+    admin_change(client, admin, application, "rejected", reason="No free places")
+
+    response = client.get("/api/notifications", headers=as_(student))
+
+    body = response.json()
+    assert [n["message"] for n in body["items"]] == [
+        "Your application was rejected. Reason: No free places",
+        "Your application is under review.",
+    ]
+    assert {n["application_id"] for n in body["items"]} == {str(application.id)}
+    assert (body["total"], body["unread"]) == (2, 2)
+    assert client.get("/api/notifications", headers=as_(admin)).json()["total"] == 0
+
+
+def test_mark_all_read(client, store, student, admin):
+    other = store.add_user("Maria", profile=COMPLETE_PROFILE)
+    for owner in (student, other):
+        admin_change(client, admin, store.add_application(owner, S.SUBMITTED), "under_review", None)
+
+    response = client.post("/api/notifications/read", headers=as_(student))
+
+    assert response.status_code == 204
+    assert client.get("/api/notifications", headers=as_(student)).json()["unread"] == 0
+    assert client.get("/api/notifications", headers=as_(other)).json()["unread"] == 1
 
 
 # change_status directly

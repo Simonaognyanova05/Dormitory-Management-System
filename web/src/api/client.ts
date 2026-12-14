@@ -12,6 +12,7 @@ import type {
   ApplicationUpdate,
   FieldError,
   MissingItem,
+  NotificationPage,
   Page,
   SessionInfo,
   User,
@@ -159,6 +160,10 @@ export const api = {
     request<Placement>("PATCH", `/placements/${id}`, { action: "move", room_id, date }),
   endPlacement: (id: string, end_date: string) =>
     request<Placement>("PATCH", `/placements/${id}`, { action: "end", end_date }),
+
+  listNotifications: (params: { page?: number; page_size?: number }) =>
+    request<NotificationPage>("GET", `/notifications${query(params)}`),
+  markNotificationsRead: () => request<void>("POST", "/notifications/read"),
 
   /** Opened in a new tab: the session cookie goes along, the server checks access. */
   documentFileUrl: (id: string) => `/api/documents/${id}/file`,

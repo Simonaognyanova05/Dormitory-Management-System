@@ -11,6 +11,7 @@ import { AdminDormitoriesPage } from "./pages/AdminDormitoriesPage";
 import { AdminDormitoryDetailPage } from "./pages/AdminDormitoryDetailPage";
 import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { MyApplicationPage } from "./pages/MyApplicationPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 
 function homeFor(role: Role) {
@@ -49,8 +50,7 @@ export function App() {
 
       <Route element={<RequireUser><Layout /></RequireUser>}>
         <Route path="/application" element={<RequireUser role="student"><MyApplicationPage /></RequireUser>} />
-        <Route path="/notifications"
-          element={<PlaceholderPage title="Notifications" module="notifications" />} />
+        <Route path="/notifications" element={<RequireUser role="student"><NotificationsPage /></RequireUser>} />
 
         <Route path="/admin/applications"
           element={<RequireUser role="admin"><AdminApplicationsPage /></RequireUser>} />

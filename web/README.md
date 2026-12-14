@@ -74,7 +74,8 @@ every change again, so keep the two in step when the table changes.
 | `/application` | student | done: create, edit, submit, see status, reasons and history |
 | `/admin/applications` | admin | done: list with search, status filter and pages |
 | `/admin/applications/:id` | admin | done: applicant's data, history, review actions |
-| `/documents`, `/notifications`, `/admin/dormitories`, `/admin/reports` | | placeholders until their backend modules exist |
+| `/notifications` | student | done: status changes made by an admin, unread count in the menu |
+| `/admin/reports` | admin | placeholder until the reports module exists |
 
 Until the documents module exists, the backend reports the student status certificate as
 missing on every submission, so a student cannot submit yet.
