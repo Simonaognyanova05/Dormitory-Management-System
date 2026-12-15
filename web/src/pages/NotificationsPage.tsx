@@ -1,9 +1,9 @@
-import { Card, Center, Group, Loader, Pagination, Stack, Text, Title } from "@mantine/core";
+import { Card, Center, Group, Loader, Pagination, Stack, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 
 import { api } from "../api/client";
 import type { NotificationPage } from "../api/types";
-import { ErrorAlert } from "../components/common";
+import { ErrorAlert, PageHeader } from "../components/common";
 import { formatDate } from "../labels";
 
 const PAGE_SIZE = 20;
@@ -33,7 +33,7 @@ export function NotificationsPage() {
 
   return (
     <Stack maw={720}>
-      <Title order={2}>Notifications</Title>
+      <PageHeader title="Notifications" description="Changes to your application." />
       <ErrorAlert error={error} />
       {!data && !error && (
         <Center p="xl">

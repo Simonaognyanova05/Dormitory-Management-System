@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { DormitorySummary } from "../api/types";
-import { ErrorAlert } from "../components/common";
+import { ErrorAlert, PageHeader } from "../components/common";
 
 export function OccupancyBar({ capacity, occupied }: { capacity: number; occupied: number }) {
   const percent = capacity ? Math.round((occupied / capacity) * 100) : 0;
@@ -42,7 +42,7 @@ export function AdminDormitoriesPage() {
 
   return (
     <Stack maw={1000}>
-      <Title order={2}>Dormitories and rooms</Title>
+      <PageHeader title="Dormitories and rooms" description="Buildings, their rooms and how full they are." />
       <ErrorAlert error={error} />
       {!dormitories && !error && <Center p="xl"><Loader /></Center>}
       {dormitories && (

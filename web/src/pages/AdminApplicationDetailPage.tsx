@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { ApplicationDetail, ApplicationStatus } from "../api/types";
-import { ErrorAlert, StatusBadge, StatusHistory } from "../components/common";
+import { ErrorAlert, PageHeader, StatusBadge, StatusHistory } from "../components/common";
 import { DocumentsPanel } from "../components/DocumentsPanel";
 import { PlacementPanel } from "../components/Placements";
 import { ADMIN_ACTIONS, FIELD_LABELS, formatDate } from "../labels";
@@ -74,13 +74,9 @@ export function AdminApplicationDetailPage() {
   return (
     <Stack maw={900}>
       {back}
-      <Group justify="space-between">
-        <div>
-          <Title order={2}>{a.full_name}</Title>
-          <Text c="dimmed" size="sm">{a.email}</Text>
-        </div>
+      <PageHeader title={a.full_name} description={a.email}>
         <StatusBadge status={application.status} />
-      </Group>
+      </PageHeader>
 
       {actions.length > 0 && (
         <Group>

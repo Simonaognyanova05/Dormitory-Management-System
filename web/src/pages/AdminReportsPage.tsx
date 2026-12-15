@@ -1,16 +1,16 @@
-import { Anchor, Badge, Card, Center, Group, Loader, Paper, SegmentedControl, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title } from "@mantine/core";
+import { Anchor, Badge, Card, Center, Group, Loader, Paper, SegmentedControl, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput } from "@mantine/core";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { ApplicationsByStatus, DormitoryDetail, DormitorySummary, OccupancyReport, Placement, Room } from "../api/types";
-import { ErrorAlert, StatusBadge } from "../components/common";
+import { ErrorAlert, PageHeader, StatusBadge } from "../components/common";
 import { OccupancyBar } from "./AdminDormitoriesPage";
 
 export function AdminReportsPage() {
   return (
     <Stack maw={1000}>
-      <Title order={2}>Reports</Title>
+      <PageHeader title="Reports" description="Who lives where, how full the dormitories are, and where the applications stand." />
       <Tabs defaultValue="floor" keepMounted={false}>
         <Tabs.List mb="md">
           <Tabs.Tab value="floor">Floor plan</Tabs.Tab>

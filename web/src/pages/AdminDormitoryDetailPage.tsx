@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { DormitoryDetail, Placement, Room } from "../api/types";
-import { ErrorAlert } from "../components/common";
+import { ErrorAlert, PageHeader } from "../components/common";
 import { PlacementActions, formatDay } from "../components/Placements";
 import { OccupancyBar } from "./AdminDormitoriesPage";
 
@@ -29,10 +29,7 @@ export function AdminDormitoryDetailPage() {
   return (
     <Stack maw={1000}>
       {back}
-      <div>
-        <Title order={2}>{dormitory.name}</Title>
-        {dormitory.address && <Text c="dimmed" size="sm">{dormitory.address}</Text>}
-      </div>
+      <PageHeader title={dormitory.name} description={dormitory.address} />
       <SimpleGrid cols={{ base: 2, sm: 4 }}>
         <Stat label="Rooms" value={dormitory.rooms} />
         <Stat label="Places" value={dormitory.capacity} />

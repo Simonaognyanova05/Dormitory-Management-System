@@ -1,13 +1,33 @@
-import { Alert, Button, Card, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, Card, Center, Group, Loader, Stack, Stepper, Text, ThemeIcon, Title } from "@mantine/core";
+import { IconHomePlus } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError } from "../api/client";
-import type { ApplicationDetail } from "../api/types";
+import type { ApplicationDetail, ApplicationStatus } from "../api/types";
 import { ApplicantForm, changesBetween, valuesFrom, type ApplicantValues } from "../components/ApplicantForm";
-import { ErrorAlert, StatusBadge, StatusHistory } from "../components/common";
+import { ErrorAlert, PageHeader, StatusBadge, StatusHistory } from "../components/common";
 import { DocumentsPanel } from "../components/DocumentsPanel";
 import { MyPlacement } from "../components/Placements";
 import { STATUS_LABELS, formatDate } from "../labels";
+
+/** Which step of the process the application is on: fill in, submitted, under review, decided. */
+const STEP: Record<ApplicationStatus, number> = {
+  draft: 0, needs_correction: 0, submitted: 1, under_review: 2, approved: 4, rejected: 4,
+};
+
+function Progress({ status }: { status: ApplicationStatus }) {
+  const rejected = status === "rejected";
+  return (
+    <Card>
+      <Stepper active={STEP[status]} size="sm" color={rejected ? "red" : undefined} allowNextStepsSelect={false}>
+        <Stepper.Step label="Fill in" description={status === "needs_correction" ? "Correction asked" : "Details and documents"} />
+        <Stepper.Step label="Submitted" description="Waiting for review" />
+        <Stepper.Step label="Under review" description="Checked by the office" />
+        <Stepper.Step label="Decision" description={rejected ? "Rejected" : status === "approved" ? "Approved" : "Approved or rejected"} />
+      </Stepper>
+    </Card>
+  );
+}
 
 export function MyApplicationPage() {
   // undefined: loading; null: the student has no application yet.
@@ -99,13 +119,22 @@ export function MyApplicationPage() {
   if (application === null) {
     return (
       <Stack maw={720}>
-        <Title order={2}>My application</Title>
+        <PageHeader title="My application" />
         <ErrorAlert error={error} />
-        <Card withBorder padding="lg">
-          <Text mb="md">You have not applied for a dormitory place yet.</Text>
-          <Button onClick={create} loading={busy === "create"}>
-            Start an application
-          </Button>
+        <Card p={40}>
+          <Stack align="center" ta="center" gap="sm">
+            <ThemeIcon size={64} radius="xl" variant="light">
+              <IconHomePlus size={34} stroke={1.5} />
+            </ThemeIcon>
+            <Title order={3}>Apply for a dormitory place</Title>
+            <Text c="dimmed" maw={420}>
+              Fill in your details, upload your student status certificate and submit. You can follow every
+              step here.
+            </Text>
+            <Button size="md" mt="sm" onClick={create} loading={busy === "create"}>
+              Start an application
+            </Button>
+          </Stack>
         </Card>
       </Stack>
     );
@@ -116,10 +145,10 @@ export function MyApplicationPage() {
 
   return (
     <Stack maw={900}>
-      <Group justify="space-between">
-        <Title order={2}>My application</Title>
+      <PageHeader title="My application" description={`Started ${formatDate(application.created_at)}`}>
         <StatusBadge status={application.status} />
-      </Group>
+      </PageHeader>
+      <Progress status={application.status} />
 
       {application.status === "needs_correction" && application.admin_note && (
         <Alert color="orange" title="The administration asks for a correction">
@@ -144,7 +173,7 @@ export function MyApplicationPage() {
       <ErrorAlert error={error} title={apiError?.code === "incomplete_application" ? "Not ready to submit" : undefined} />
       {saved && <Alert color="green" withCloseButton onClose={() => setSaved(false)}>Saved.</Alert>}
 
-      <Card withBorder padding="lg">
+      <Card>
         <Title order={4} mb="md">Your details</Title>
         {values && (
           <ApplicantForm
@@ -166,7 +195,7 @@ export function MyApplicationPage() {
       <DocumentsPanel applicationId={application.id} editable={application.editable} onConfirmed={refresh} />
 
       {application.editable && (
-        <Group>
+        <Group justify="flex-end">
           <Button variant="default" onClick={save} disabled={!dirty} loading={busy === "save"}>
             Save
           </Button>
@@ -176,7 +205,7 @@ export function MyApplicationPage() {
         </Group>
       )}
 
-      <Card withBorder padding="lg">
+      <Card>
         <Title order={4} mb="md">History</Title>
         <Text size="sm" c="dimmed" mb="sm">
           Created {formatDate(application.created_at)}

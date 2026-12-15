@@ -5,6 +5,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import type { Role } from "./api/types";
 import { useAuth } from "./auth/AuthContext";
 import { Layout } from "./components/Layout";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AdminApplicationDetailPage } from "./pages/AdminApplicationDetailPage";
 import { AdminApplicationsPage } from "./pages/AdminApplicationsPage";
 import { AdminDormitoriesPage } from "./pages/AdminDormitoriesPage";
@@ -15,7 +16,7 @@ import { AdminReportsPage } from "./pages/AdminReportsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 
 function homeFor(role: Role) {
-  return role === "admin" ? "/admin/applications" : "/application";
+  return role === "admin" ? "/admin/dashboard" : "/application";
 }
 
 /** Shows the page only to logged-in users, and only to the given role if one is set. */
@@ -52,6 +53,7 @@ export function App() {
         <Route path="/application" element={<RequireUser role="student"><MyApplicationPage /></RequireUser>} />
         <Route path="/notifications" element={<RequireUser role="student"><NotificationsPage /></RequireUser>} />
 
+        <Route path="/admin/dashboard" element={<RequireUser role="admin"><AdminDashboardPage /></RequireUser>} />
         <Route path="/admin/applications"
           element={<RequireUser role="admin"><AdminApplicationsPage /></RequireUser>} />
         <Route path="/admin/applications/:id"

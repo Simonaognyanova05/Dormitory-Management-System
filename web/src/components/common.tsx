@@ -1,4 +1,5 @@
-import { Alert, Badge, List, Text, Timeline } from "@mantine/core";
+import { Alert, Badge, Group, List, Text, Timeline, Title } from "@mantine/core";
+import type { ReactNode } from "react";
 
 import { ApiError } from "../api/client";
 import type { ApplicationStatus, StatusHistoryEntry } from "../api/types";
@@ -6,7 +7,7 @@ import { FIELD_LABELS, STATUS_COLORS, STATUS_LABELS, formatDate } from "../label
 
 export function StatusBadge({ status }: { status: ApplicationStatus }) {
   return (
-    <Badge color={STATUS_COLORS[status]} variant="light" size="lg">
+    <Badge color={STATUS_COLORS[status]} variant="light" size="md" tt="none" style={{ flexShrink: 0, overflow: "visible" }}>
       {STATUS_LABELS[status]}
     </Badge>
   );
@@ -47,5 +48,18 @@ export function StatusHistory({ history }: { history: StatusHistoryEntry[] }) {
         </Timeline.Item>
       ))}
     </Timeline>
+  );
+}
+
+/** The title row of a page: title, a short description and optional actions on the right. */
+export function PageHeader({ title, description, children }: { title: ReactNode; description?: ReactNode; children?: ReactNode }) {
+  return (
+    <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
+      <div>
+        <Title order={2}>{title}</Title>
+        {description && <Text c="dimmed" size="sm" mt={4}>{description}</Text>}
+      </div>
+      {children && <Group gap="sm">{children}</Group>}
+    </Group>
   );
 }

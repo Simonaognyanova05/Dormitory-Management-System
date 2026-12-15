@@ -1,11 +1,11 @@
-import { Card, Center, Group, Loader, Pagination, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { Card, Center, Group, Loader, Pagination, Select, Stack, Table, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import { APPLICATION_STATUSES, type ApplicationStatus, type ApplicationSummary, type Page } from "../api/types";
-import { ErrorAlert, StatusBadge } from "../components/common";
+import { ErrorAlert, PageHeader, StatusBadge } from "../components/common";
 import { STATUS_LABELS, formatDate } from "../labels";
 
 const PAGE_SIZE = 20;
@@ -51,7 +51,7 @@ export function AdminApplicationsPage() {
 
   return (
     <Stack>
-      <Title order={2}>Applications</Title>
+      <PageHeader title="Applications" description="Search, filter and review the students' applications." />
       <Group align="flex-end">
         <TextInput
           label="Search"
@@ -80,7 +80,7 @@ export function AdminApplicationsPage() {
       )}
       {data && (
         <Card withBorder padding={0}>
-          <Table.ScrollContainer minWidth={640}>
+          <Table.ScrollContainer minWidth={760}>
             <Table highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>

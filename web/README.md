@@ -8,6 +8,7 @@ The browser app for students and administrators. It talks only to the monolith's
 - [Mantine](https://mantine.dev) for components: it has a full set of form inputs, tables,
   modals and a responsive app shell, so phones work without extra CSS (NFR-08)
 - React Router
+- [Tabler icons](https://tabler.io/icons) and the Inter font, bundled with the app (no external requests)
 
 ## Run it locally
 
@@ -72,6 +73,7 @@ every change again, so keep the two in step when the table changes.
 |---|---|---|
 | `/login`, `/register` | visitors | done |
 | `/application` | student | done: create, edit, submit, see status, reasons and history |
+| `/admin/dashboard` | admin | done: home page with new, in review and approved applications, free places and occupancy |
 | `/admin/applications` | admin | done: list with search, status filter and pages |
 | `/admin/applications/:id` | admin | done: applicant's data, history, review actions |
 | `/notifications` | student | done: status changes made by an admin, unread count in the menu |
