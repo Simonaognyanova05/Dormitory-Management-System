@@ -8,6 +8,7 @@ import {
   AUTO_READ_TYPES,
   DOCUMENT_TYPE_LABELS,
   ELIGIBILITY_LABELS,
+  EXTRACTION_ERRORS,
   FIELD_LABELS,
   ISSUE_LABELS,
   PROCESSING_LABELS,
@@ -151,7 +152,10 @@ function DocumentCard({
   const [busy, setBusy] = useState(false);
   const status = PROCESSING_LABELS[document.processing_status];
   const running = RUNNING.has(document.processing_status);
-  const canReadAgain = editable && AUTO_READ_TYPES.includes(document.doc_type) && !running;
+  const failure = EXTRACTION_ERRORS[document.extraction_error ?? ""];
+  // A problem with the file itself (scanned, too large...): reading the same file again cannot help.
+  const fileProblem = document.processing_status === "failed" && failure?.student !== undefined;
+  const canReadAgain = editable && AUTO_READ_TYPES.includes(document.doc_type) && !running && !fileProblem;
   const isLetter = document.doc_type === "motivational_letter";
   const isAdmin = useUser().role === "admin";
 
@@ -191,10 +195,11 @@ function DocumentCard({
       </Group>
 
       {document.processing_status === "failed" && (
-        <Alert color="red" variant="light" mb="xs">
-          The document could not be read automatically
-          {document.extraction_error ? ` (${document.extraction_error})` : ""}. The file is kept:{" "}
-          {isLetter ? "try again later." : "enter the values below by hand, or try again."}
+        <Alert color="red" variant="light" mb="xs" title="Could not be read automatically">
+          {isAdmin
+            ? `${failure?.admin ?? "Unexpected error: see the worker log."} (${document.extraction_error ?? "unknown"})`
+            : (failure?.student ??
+              `The file is kept: ${isLetter ? "try again later." : "enter the values below by hand, or try again."}`)}
         </Alert>
       )}
       {document.extraction_warning === "document_type_mismatch" && (

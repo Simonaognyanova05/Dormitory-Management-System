@@ -4,7 +4,7 @@ import httpx
 from pydantic import BaseModel
 
 from app.config import get_settings
-from app.integrations.errors import ServiceError, transport_error
+from app.integrations.errors import error_from_response, transport_error
 
 SERVICE = "ocr"
 
@@ -86,7 +86,7 @@ class OcrClient:
             raise transport_error(SERVICE, exc) from exc
 
         if response.status_code != 200:
-            raise _to_service_error(response)
+            raise error_from_response(SERVICE, response)
 
         data = response.json()
         return OcrResult(
@@ -111,26 +111,6 @@ class OcrClient:
 
     def close(self) -> None:
         self._http.close()
-
-
-def _to_service_error(response: httpx.Response) -> ServiceError:
-    try:
-        error = response.json()["error"]
-    except (ValueError, KeyError, TypeError):
-        error = {}
-
-    retry_after = error.get("details", {}).get("retryAfterSeconds")
-    if retry_after is None and response.headers.get("Retry-After", "").isdigit():
-        retry_after = float(response.headers["Retry-After"])
-
-    return ServiceError(
-        SERVICE,
-        response.status_code,
-        error.get("code", "http_error"),
-        error.get("message", response.reason_phrase),
-        error.get("retryable", response.status_code in (502, 503, 504)),
-        retry_after,
-    )
 
 
 def get_ocr_client() -> OcrClient:

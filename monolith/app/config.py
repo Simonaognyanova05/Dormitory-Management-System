@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     ocr_timeout_seconds: float = 50
 
     ai_evaluation_url: str = "http://localhost:8001"
+    ai_evaluation_token: str = ""
     ai_evaluation_timeout_seconds: float = 100
 
 

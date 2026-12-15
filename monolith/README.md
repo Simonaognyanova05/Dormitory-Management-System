@@ -61,7 +61,7 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Uploaded certificates and placement orders are read by the OCR service (see [../ocr-service](../ocr-service/README.md); `AI_PROVIDER=mock` needs no AI key). Start it, set the same token in `OCR_SERVICE_TOKEN` here and `SERVICE_TOKEN` there, and run the worker next to the web process:
+Uploaded certificates and placement orders are read by the OCR service (see [../ocr-service](../ocr-service/README.md); `AI_PROVIDER=mock` needs no AI key). Start it, set the same token in `OCR_SERVICE_TOKEN` here and `SERVICE_TOKEN` there. Motivational letters are scored by the AI evaluation service (see [../ai-evaluation](../ai-evaluation/README.md)); its token goes in `AI_EVALUATION_TOKEN` here and `SERVICE_TOKEN` there. Run the worker next to the web process:
 
 ```powershell
 python -m app.modules.documents.worker

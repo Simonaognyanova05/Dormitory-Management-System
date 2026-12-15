@@ -100,3 +100,44 @@ export function formatDate(value: string | null): string {
   if (!value) return "—";
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+/**
+ * Why automatic reading failed, by the error code of the last attempt (OCR and AI evaluation services).
+ * Students get a reason only when the problem is the file itself; then "Read again" is hidden.
+ */
+export const EXTRACTION_ERRORS: Record<string, { admin: string; student?: string }> = {
+  no_text: {
+    admin: "The letter has no selectable text: it looks scanned.",
+    student: "The letter has no selectable text: it looks scanned. Delete it and upload a PDF saved from a text editor.",
+  },
+  unreadable_document: {
+    admin: "The scan is unreadable.",
+    student: "The scan is unreadable. Upload a sharper copy, or enter the values by hand.",
+  },
+  ...Object.fromEntries(
+    ["not_pdf", "invalid_pdf", "unsupported_file", "unsupported_media_type"].map((code) => [
+      code,
+      { admin: "The file is not a readable PDF or image.", student: "The file cannot be opened. Upload it again as a PDF." },
+    ]),
+  ),
+  ...Object.fromEntries(
+    ["file_too_large", "payload_too_large", "page_limit_exceeded", "too_many_pages"].map((code) => [
+      code,
+      { admin: "The file is too large or has too many pages.", student: "The file is too large or has too many pages. Upload a shorter one." },
+    ]),
+  ),
+  provider_rejected: { admin: "The AI provider rejected the request: check the API key and credits." },
+  provider_request_rejected: { admin: "The AI provider rejected the request: check the API key and credits." },
+  provider_configuration_error: { admin: "The service is not configured: check its AI provider key." },
+  service_not_configured: { admin: "The service is not configured: check its API key and service token." },
+  processing_not_configured: { admin: "The service is not configured: check its AI provider settings." },
+  unauthorized: { admin: "The service token in the monolith does not match the service's." },
+  provider_unavailable: { admin: "The AI provider was unavailable after 3 attempts." },
+  provider_timeout: { admin: "The AI provider did not answer in time, 3 times." },
+  processing_timeout: { admin: "Processing timed out, 3 times." },
+  unreachable: { admin: "The service could not be reached after 3 attempts: is it running?" },
+  timeout: { admin: "The service did not answer in time, 3 times." },
+  provider_bad_response: { admin: "The AI provider's answer could not be read." },
+  file_missing: { admin: "The stored file is missing." },
+  worker_stopped: { admin: "The worker stopped while processing, 3 times." },
+};

@@ -14,7 +14,7 @@ def ocr_client(handler) -> OcrClient:
 
 
 def ai_client(handler) -> AiEvaluationClient:
-    return AiEvaluationClient("http://ai", 5, transport=httpx.MockTransport(handler))
+    return AiEvaluationClient("http://ai", "secret", 5, transport=httpx.MockTransport(handler))
 
 
 def test_ocr_sends_contract_request_and_maps_response():
@@ -105,6 +105,7 @@ def test_ocr_connection_failure_is_retryable():
 def test_ai_evaluation_parses_result():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/evaluate"
+        assert request.headers["X-Service-Token"] == "secret"
         assert b"application/pdf" in request.content
         return httpx.Response(
             200,
@@ -133,14 +134,24 @@ def test_ai_evaluation_parses_result():
     assert result.eligibility_result == "manual_review"
 
 
-@pytest.mark.parametrize(("status", "retryable"), [(422, False), (504, True)])
-def test_ai_evaluation_errors(status, retryable):
+@pytest.mark.parametrize(
+    ("status", "code", "retryable"),
+    [(422, "no_text", False), (502, "provider_rejected", False), (502, "provider_unavailable", True)],
+)
+def test_ai_evaluation_errors(status, code, retryable):
     def handler(request):
-        return httpx.Response(status, json={"detail": "problem"})
+        return httpx.Response(status, json={"error": {"code": code, "message": "problem", "retryable": retryable}})
 
     with pytest.raises(ServiceError) as info:
         ai_client(handler).evaluate_letter(b"%PDF-1.4")
 
-    assert info.value.status_code == status
+    assert (info.value.status_code, info.value.code) == (status, code)
     assert info.value.retryable is retryable
     assert info.value.message == "problem"
+
+
+def test_ai_evaluation_error_without_a_body_is_retried_only_when_the_gateway_failed():
+    with pytest.raises(ServiceError) as info:
+        ai_client(lambda request: httpx.Response(504)).evaluate_letter(b"%PDF-1.4")
+
+    assert (info.value.code, info.value.retryable) == ("http_error", True)

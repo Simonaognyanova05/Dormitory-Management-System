@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.common.errors import ApiError, Conflict, NotFound
 from app.config import get_settings
+from app.integrations.ai_evaluation import CONDITIONS, CRITERIA
 from app.modules.applications import service as applications_service
 from app.modules.documents import repository
 from app.modules.documents.models import Document, DocumentType, ProcessingStatus, ReviewStatus
@@ -191,7 +192,11 @@ class DocumentService:
         row = extraction.evaluation_of(self.db, document.id)
         if row is None:
             raise NotFound("This document has no evaluation.")
-        return EvaluationOut.model_validate(row)
+        out = EvaluationOut.model_validate(row)
+        # JSONB keeps no key order: show them in the order the service defines them.
+        out.scores = _ordered(out.scores, CRITERIA)
+        out.eligibility = _ordered(out.eligibility, CONDITIONS)
+        return out
 
     def fields(self, actor: User, document_id: uuid.UUID) -> list[FieldOut]:
         document = self._get(actor, document_id)
@@ -301,3 +306,8 @@ def confirmed_document_types(db: Session, application_id: uuid.UUID) -> set[str]
         for d in documents
         if extraction.all_confirmed(rows[d.id], FIELDS.get(d.doc_type, ()))
     }
+
+
+def _ordered(items: dict, order: tuple[str, ...]) -> dict:
+    rank = {key: i for i, key in enumerate(order)}
+    return dict(sorted(items.items(), key=lambda item: rank.get(item[0], len(order))))

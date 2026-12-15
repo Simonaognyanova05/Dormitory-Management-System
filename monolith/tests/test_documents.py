@@ -183,7 +183,7 @@ def ocr_returning(status_code: int, body: dict, calls: list | None = None) -> Oc
 
 def letters_returning(status_code: int, body: dict) -> AiEvaluationClient:
     transport = httpx.MockTransport(lambda request: httpx.Response(status_code, json=body))
-    return AiEvaluationClient("http://ai", 5, transport=transport)
+    return AiEvaluationClient("http://ai", "token", 5, transport=transport)
 
 
 NO_LETTERS = letters_returning(500, {})
@@ -406,11 +406,32 @@ def test_letter_evaluation_retries_keep_their_kind(store, storage):
     document = store.add_document(storage, doc_type="motivational_letter")
     extraction.enqueue(FakeDb(), document.id, JobKind.LETTER_EVALUATION)
 
-    worker.run_once(FakeDb(), storage, ocr_returning(500, {}), letters_returning(504, {"detail": "timeout"}))
+    letters = letters_returning(504, {"error": {"code": "provider_timeout", "message": "-", "retryable": True}})
+    worker.run_once(FakeDb(), storage, ocr_returning(500, {}), letters)
 
     assert [(j.kind, j.status) for j in store.jobs] == [
         (JobKind.LETTER_EVALUATION, JobStatus.FAILED), (JobKind.LETTER_EVALUATION, JobStatus.PENDING)]
     assert document.processing_status == ProcessingStatus.PENDING
+
+
+@pytest.mark.parametrize("code", ["provider_rejected", "no_text"])
+def test_letter_evaluation_is_not_retried_when_it_cannot_succeed(store, storage, code):
+    document = store.add_document(storage, doc_type="motivational_letter")
+    extraction.enqueue(FakeDb(), document.id, JobKind.LETTER_EVALUATION)
+
+    letters = letters_returning(502, {"error": {"code": code, "message": "-", "retryable": False}})
+    worker.run_once(FakeDb(), storage, ocr_returning(500, {}), letters)
+
+    assert [(j.status, j.error_code) for j in store.jobs] == [(JobStatus.FAILED, code)]
+    assert document.processing_status == ProcessingStatus.FAILED
+
+
+def test_evaluation_rows_follow_the_services_order():
+    stored = {"completeness": 1, "unknown": 2, "clarity": 3, "motivation": 4}
+
+    ordered = documents_service._ordered(stored, ("clarity", "motivation", "necessity", "completeness"))
+
+    assert list(ordered) == ["clarity", "motivation", "completeness", "unknown"]
 
 
 def test_stuck_job_is_tried_again(store, storage):
