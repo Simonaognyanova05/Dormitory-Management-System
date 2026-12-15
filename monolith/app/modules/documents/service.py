@@ -24,6 +24,7 @@ from app.modules.documents.types import (
     SENSITIVE,
     VALIDATORS,
     Extraction,
+    InvalidValue,
     sniff_mime_type,
 )
 from app.modules.extraction import service as extraction
@@ -216,14 +217,16 @@ class DocumentService:
         for item in values:
             value = item.value.strip()
             if item.name not in names:
-                problems.append({"field": item.name, "message": "Not a field of this document."})
+                problems.append({"field": item.name, "code": "unknown_field", "message": "Not a field of this document."})
             elif not value:
-                problems.append({"field": item.name, "message": "Enter a value."})
+                problems.append({"field": item.name, "code": "required", "message": "Enter a value."})
             else:
                 try:
                     clean[item.name] = VALIDATORS[item.name](value)
-                except ValueError as error:
-                    problems.append({"field": item.name, "message": str(error)})
+                except InvalidValue as error:
+                    problems.append(
+                        {"field": item.name, "code": error.code, "message": str(error), "params": error.params}
+                    )
         if problems:
             raise ApiError(422, "validation_error", "Invalid input.", {"fields": problems})
 

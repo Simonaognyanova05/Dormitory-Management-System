@@ -7,20 +7,24 @@ import type { ApplicationDetail, ApplicationStatus } from "../api/types";
 import { ErrorAlert, PageHeader, StatusBadge, StatusHistory } from "../components/common";
 import { DocumentsPanel } from "../components/DocumentsPanel";
 import { PlacementPanel } from "../components/Placements";
-import { ADMIN_ACTIONS, FIELD_LABELS, formatDate } from "../labels";
+import { formatDate, useT } from "../i18n";
+import { ADMIN_ACTIONS } from "../labels";
 
 type Action = (typeof ADMIN_ACTIONS)[ApplicationStatus][number];
 
 function Field({ name, value }: { name: string; value: string | number | null }) {
+  const t = useT();
   return (
     <div>
-      <Text size="xs" c="dimmed">{FIELD_LABELS[name] ?? name}</Text>
+      <Text size="xs" c="dimmed">{t.fields[name] ?? name}</Text>
       <Text size="sm">{value ?? "—"}</Text>
     </div>
   );
 }
 
 export function AdminApplicationDetailPage() {
+  const t = useT();
+  const l = t.applications;
   const { id = "" } = useParams();
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -55,7 +59,7 @@ export function AdminApplicationDetailPage() {
 
   const back = (
     <Anchor component={Link} to="/admin/applications" size="sm">
-      ← All applications
+      {l.back}
     </Anchor>
   );
 
@@ -82,22 +86,22 @@ export function AdminApplicationDetailPage() {
         <Group>
           {actions.map((action) => (
             <Button key={action.target} color={action.color} onClick={() => choose(action)}>
-              {action.label}
+              {t.adminActions[action.target]}
             </Button>
           ))}
         </Group>
       )}
       {application.status === "needs_correction" && (
-        <Alert color="orange" title="Waiting for the student's correction">{application.admin_note}</Alert>
+        <Alert color="orange" title={l.waitingCorrection}>{application.admin_note}</Alert>
       )}
       {application.decision_reason && (
-        <Alert color={application.status === "approved" ? "green" : "red"} title="Decision reason">
+        <Alert color={application.status === "approved" ? "green" : "red"} title={l.decisionReason}>
           {application.decision_reason}
         </Alert>
       )}
 
       <Card withBorder padding="lg">
-        <Title order={4} mb="md">Applicant's data</Title>
+        <Title order={4} mb="md">{l.applicantData}</Title>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Field name="faculty_number" value={a.faculty_number} />
           <Field name="phone" value={a.phone} />
@@ -112,21 +116,21 @@ export function AdminApplicationDetailPage() {
       <DocumentsPanel applicationId={application.id} editable={false} />
 
       <Card withBorder padding="lg">
-        <Title order={4} mb="md">History</Title>
+        <Title order={4} mb="md">{t.common.history}</Title>
         <Text size="sm" c="dimmed" mb="sm">
-          Created {formatDate(application.created_at)}
-          {application.submitted_at && ` · submitted ${formatDate(application.submitted_at)}`}
+          {t.common.created(formatDate(application.created_at))}
+          {application.submitted_at && t.common.submittedOn(formatDate(application.submitted_at))}
         </Text>
         <StatusHistory history={application.history} />
       </Card>
 
-      <Modal opened={pending !== null} onClose={() => setPending(null)} title={pending?.label} centered>
+      <Modal opened={pending !== null} onClose={() => setPending(null)} title={pending && t.adminActions[pending.target]} centered>
         {pending && (
           <Stack>
             <ErrorAlert error={actionError} />
             <Textarea
-              label="Reason"
-              description={pending.needsReason ? "Required. The student sees it." : "Optional. The student sees it."}
+              label={t.common.reason}
+              description={pending.needsReason ? l.reasonRequired : l.reasonOptional}
               required={pending.needsReason}
               autosize
               minRows={3}
@@ -135,14 +139,14 @@ export function AdminApplicationDetailPage() {
               onChange={(e) => setReason(e.currentTarget.value)}
             />
             <Group justify="flex-end">
-              <Button variant="default" onClick={() => setPending(null)}>Cancel</Button>
+              <Button variant="default" onClick={() => setPending(null)}>{t.common.cancel}</Button>
               <Button
                 color={pending.color}
                 loading={busy}
                 disabled={pending.needsReason && !reason.trim()}
                 onClick={() => apply(pending)}
               >
-                {pending.label}
+                {t.adminActions[pending.target]}
               </Button>
             </Group>
           </Stack>

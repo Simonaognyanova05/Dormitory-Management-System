@@ -58,10 +58,19 @@ def sniff_mime_type(content: bytes, filename: str) -> str | None:
     return None
 
 
+class InvalidValue(ValueError):
+    """A value that breaks a format rule; code and params let the client word the message."""
+
+    def __init__(self, code: str, message: str, **params: int) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
+
 def _text(limit: int):
     def check(value: str) -> str:
         if len(value) > limit:
-            raise ValueError(f"At most {limit} characters.")
+            raise InvalidValue("string_too_long", f"At most {limit} characters.", max_length=limit)
         return value
 
     return check
@@ -69,13 +78,13 @@ def _text(limit: int):
 
 def _faculty_number(value: str) -> str:
     if not re.fullmatch(r"[0-9A-Za-z]{5,12}", value):
-        raise ValueError("5 to 12 letters and digits.")
+        raise InvalidValue("faculty_number_format", "5 to 12 letters and digits.")
     return value
 
 
 def _course(value: str) -> str:
     if not value.isdigit() or not 1 <= int(value) <= 6:
-        raise ValueError("A whole number from 1 to 6.")
+        raise InvalidValue("course_range", "A whole number from 1 to 6.")
     return str(int(value))
 
 
@@ -83,13 +92,13 @@ def _date(value: str) -> str:
     try:
         return date.fromisoformat(value).isoformat()
     except ValueError:
-        raise ValueError("A date as YYYY-MM-DD.") from None
+        raise InvalidValue("date_format", "A date as YYYY-MM-DD.") from None
 
 
 def _phone(value: str) -> str:
     digits = re.sub(r"[\s\-()./]", "", value)
     if not re.fullmatch(r"\+?\d{7,15}", digits) or len(value) > 32:
-        raise ValueError("7 to 15 digits, at most 32 characters.")
+        raise InvalidValue("phone_format", "7 to 15 digits, at most 32 characters.")
     return value
 
 

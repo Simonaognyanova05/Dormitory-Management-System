@@ -26,7 +26,13 @@ def on_status_changed(db: Session, event: ApplicationStatusChanged) -> None:
         message += f" Reason: {event.reason}"
     repository.add(
         db,
-        Notification(recipient_id=event.student_id, application_id=event.application_id, message=message),
+        Notification(
+            recipient_id=event.student_id,
+            application_id=event.application_id,
+            message=message,
+            status=event.to_status,
+            reason=event.reason,
+        ),
     )
 
 

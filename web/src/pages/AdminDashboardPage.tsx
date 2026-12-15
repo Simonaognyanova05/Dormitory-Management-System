@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import type { ApplicationSummary, ApplicationsByStatus, OccupancyReport } from "../api/types";
 import { useUser } from "../auth/AuthContext";
 import { ErrorAlert, PageHeader, StatusBadge } from "../components/common";
-import { formatDate } from "../labels";
+import { formatDate, useT } from "../i18n";
 
 function StatCard({ label, value, hint, icon: Icon, color, to }: {
   label: string; value: number | string; hint: string; icon: Icon; color: string; to: string;
@@ -29,6 +29,8 @@ function StatCard({ label, value, hint, icon: Icon, color, to }: {
 }
 
 export function AdminDashboardPage() {
+  const t = useT();
+  const d = t.dashboard;
   const user = useUser();
   const navigate = useNavigate();
   const [statuses, setStatuses] = useState<ApplicationsByStatus | null>(null);
@@ -51,22 +53,22 @@ export function AdminDashboardPage() {
 
   return (
     <Stack gap="lg" maw={1200}>
-      <PageHeader title={`Good day, ${user.full_name.split(" ")[0]}`} description="What needs your attention in the dormitories today." />
+      <PageHeader title={d.greeting(user.full_name.split(" ")[0])} description={d.description} />
 
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }}>
-        <StatCard label="New" value={count("submitted")} hint="submitted, not yet taken" icon={IconInbox} color="gold" to="/admin/applications?status=submitted" />
-        <StatCard label="Under review" value={count("under_review")} hint="being checked" icon={IconClockHour4} color="navy" to="/admin/applications?status=under_review" />
-        <StatCard label="Approved" value={count("approved")} hint={`of ${statuses.total} applications`} icon={IconChecks} color="teal" to="/admin/applications?status=approved" />
-        <StatCard label="Free places" value={free} hint={`of ${capacity} in ${occupancy.dormitories.length} dormitories`} icon={IconBed} color="grape" to="/admin/dormitories" />
+        <StatCard label={d.new} value={count("submitted")} hint={d.newHint} icon={IconInbox} color="gold" to="/admin/applications?status=submitted" />
+        <StatCard label={d.underReview} value={count("under_review")} hint={d.underReviewHint} icon={IconClockHour4} color="navy" to="/admin/applications?status=under_review" />
+        <StatCard label={d.approved} value={count("approved")} hint={d.approvedHint(statuses.total)} icon={IconChecks} color="teal" to="/admin/applications?status=approved" />
+        <StatCard label={d.freePlaces} value={free} hint={d.freeHint(capacity, occupancy.dormitories.length)} icon={IconBed} color="grape" to="/admin/dormitories" />
       </SimpleGrid>
 
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <Card>
           <Group justify="space-between" mb="md">
-            <Title order={4}>Waiting for review</Title>
-            <Text component={Link} to="/admin/applications?status=submitted" size="sm" c="navy.6">See all</Text>
+            <Title order={4}>{d.waiting}</Title>
+            <Text component={Link} to="/admin/applications?status=submitted" size="sm" c="navy.6">{d.seeAll}</Text>
           </Group>
-          {waiting.length === 0 && <Text c="dimmed" size="sm">Nothing waiting. Well done.</Text>}
+          {waiting.length === 0 && <Text c="dimmed" size="sm">{d.nothingWaiting}</Text>}
           <Stack gap={4}>
             {waiting.map((a) => (
               <UnstyledButton key={a.id} onClick={() => navigate(`/admin/applications/${a.id}`)} p="xs"
@@ -74,7 +76,7 @@ export function AdminDashboardPage() {
                 <Group justify="space-between" wrap="nowrap">
                   <div style={{ minWidth: 0 }}>
                     <Text size="sm" fw={500} truncate>{a.student.full_name}</Text>
-                    <Text size="xs" c="dimmed">Submitted {formatDate(a.submitted_at)}</Text>
+                    <Text size="xs" c="dimmed">{d.submitted(formatDate(a.submitted_at))}</Text>
                   </div>
                   <StatusBadge status={a.status} />
                 </Group>
@@ -85,21 +87,21 @@ export function AdminDashboardPage() {
 
         <Card>
           <Group justify="space-between" mb="md">
-            <Title order={4}>Occupancy</Title>
-            <Text component={Link} to="/admin/reports" size="sm" c="navy.6">Floor plans</Text>
+            <Title order={4}>{t.common.occupancy}</Title>
+            <Text component={Link} to="/admin/reports" size="sm" c="navy.6">{d.floorPlans}</Text>
           </Group>
           <Group wrap="nowrap" align="center" gap="xl">
             <RingProgress size={130} thickness={12} roundCaps
               sections={[{ value: filled, color: "navy.6" }]}
               label={<Text ta="center" fw={700} fz="xl">{filled}%</Text>} />
             <Stack gap="sm" style={{ flex: 1 }}>
-              {occupancy.dormitories.map((d) => (
-                <div key={d.id}>
+              {occupancy.dormitories.map((dorm) => (
+                <div key={dorm.id}>
                   <Group justify="space-between" mb={4}>
-                    <Text size="sm" fw={500}>{d.name}</Text>
-                    <Text size="xs" c="dimmed">{d.occupied}/{d.capacity}</Text>
+                    <Text size="sm" fw={500}>{dorm.name}</Text>
+                    <Text size="xs" c="dimmed">{dorm.occupied}/{dorm.capacity}</Text>
                   </Group>
-                  <Progress value={d.capacity ? (d.occupied / d.capacity) * 100 : 0} color="navy.6" size="sm" radius="xl" />
+                  <Progress value={dorm.capacity ? (dorm.occupied / dorm.capacity) * 100 : 0} color="navy.6" size="sm" radius="xl" />
                 </div>
               ))}
             </Stack>

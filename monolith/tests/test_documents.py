@@ -14,7 +14,7 @@ from app.modules.documents import service as documents_service
 from app.modules.documents import worker
 from app.modules.documents.models import Document, ProcessingStatus
 from app.modules.documents.storage import DocumentStorage
-from app.modules.documents.types import VALIDATORS, sniff_mime_type
+from app.modules.documents.types import VALIDATORS, InvalidValue, sniff_mime_type
 from app.modules.extraction import repository as extraction_repo
 from app.modules.extraction import service as extraction
 from app.modules.extraction.models import DocumentJob, ExtractedField, FieldState, JobKind, JobStatus
@@ -56,14 +56,15 @@ def test_valid_values(field, value, expected):
 
 
 @pytest.mark.parametrize(
-    "field,value",
-    [("course", "7"), ("course", "two"), ("order_date", "01.09.2026"),
-     ("faculty_number", "12-34"), ("phone", "12345"), ("phone", "1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7"),
-     ("full_name", "x" * 201)],
+    "field,value,code",
+    [("course", "7", "course_range"), ("course", "two", "course_range"), ("order_date", "01.09.2026", "date_format"),
+     ("faculty_number", "12-34", "faculty_number_format"), ("phone", "12345", "phone_format"),
+     ("phone", "1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7", "phone_format"), ("full_name", "x" * 201, "string_too_long")],
 )
-def test_invalid_values(field, value):
-    with pytest.raises(ValueError):
+def test_invalid_values(field, value, code):
+    with pytest.raises(InvalidValue) as info:
         VALIDATORS[field](value)
+    assert info.value.code == code
 
 
 # In-memory repositories

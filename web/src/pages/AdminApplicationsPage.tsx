@@ -6,11 +6,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { APPLICATION_STATUSES, type ApplicationStatus, type ApplicationSummary, type Page } from "../api/types";
 import { ErrorAlert, PageHeader, StatusBadge } from "../components/common";
-import { STATUS_LABELS, formatDate } from "../labels";
+import { formatDate, useT } from "../i18n";
 
 const PAGE_SIZE = 20;
 
 export function AdminApplicationsPage() {
+  const t = useT();
+  const l = t.applications;
   const navigate = useNavigate();
   // Filters live in the address, so going back from a detail page keeps them.
   const [params, setParams] = useSearchParams();
@@ -51,21 +53,21 @@ export function AdminApplicationsPage() {
 
   return (
     <Stack>
-      <PageHeader title="Applications" description="Search, filter and review the students' applications." />
+      <PageHeader title={t.nav.applications} description={l.description} />
       <Group align="flex-end">
         <TextInput
-          label="Search"
-          placeholder="Name, email or faculty number"
+          label={l.search}
+          placeholder={l.searchHint}
           value={search}
           onChange={(e) => setSearch(e.currentTarget.value)}
           w={{ base: "100%", sm: 320 }}
           maxLength={100}
         />
         <Select
-          label="Status"
-          placeholder="All"
+          label={l.status}
+          placeholder={l.all}
           clearable
-          data={APPLICATION_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
+          data={APPLICATION_STATUSES.map((s) => ({ value: s, label: t.status[s] }))}
           value={status ?? null}
           onChange={(value) => update({ status: value ?? undefined, page: undefined })}
           w={{ base: "100%", sm: 220 }}
@@ -84,10 +86,10 @@ export function AdminApplicationsPage() {
             <Table highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Student</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Submitted</Table.Th>
-                  <Table.Th>Last change</Table.Th>
+                  <Table.Th>{l.student}</Table.Th>
+                  <Table.Th>{l.status}</Table.Th>
+                  <Table.Th>{l.submitted}</Table.Th>
+                  <Table.Th>{l.lastChange}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -109,7 +111,7 @@ export function AdminApplicationsPage() {
                 {data.items.length === 0 && (
                   <Table.Tr>
                     <Table.Td colSpan={4}>
-                      <Text c="dimmed" ta="center" p="md">No applications match.</Text>
+                      <Text c="dimmed" ta="center" p="md">{l.noMatch}</Text>
                     </Table.Td>
                   </Table.Tr>
                 )}
@@ -120,7 +122,7 @@ export function AdminApplicationsPage() {
       )}
       {data && pages > 1 && (
         <Group justify="space-between">
-          <Text size="sm" c="dimmed">{data.total} applications</Text>
+          <Text size="sm" c="dimmed">{l.count(data.total)}</Text>
           <Pagination total={pages} value={page} onChange={(p) => update({ page: String(p) })} />
         </Group>
       )}

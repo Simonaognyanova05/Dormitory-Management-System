@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { DormitorySummary } from "../api/types";
 import { ErrorAlert, PageHeader } from "../components/common";
+import { useT } from "../i18n";
 
 export function OccupancyBar({ capacity, occupied }: { capacity: number; occupied: number }) {
   const percent = capacity ? Math.round((occupied / capacity) * 100) : 0;
@@ -12,6 +13,7 @@ export function OccupancyBar({ capacity, occupied }: { capacity: number; occupie
 }
 
 export function AdminDormitoriesPage() {
+  const t = useT();
   const navigate = useNavigate();
   const [dormitories, setDormitories] = useState<DormitorySummary[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -42,7 +44,7 @@ export function AdminDormitoriesPage() {
 
   return (
     <Stack maw={1000}>
-      <PageHeader title="Dormitories and rooms" description="Buildings, their rooms and how full they are." />
+      <PageHeader title={t.nav.dormitories} description={t.dormitories.description} />
       <ErrorAlert error={error} />
       {!dormitories && !error && <Center p="xl"><Loader /></Center>}
       {dormitories && (
@@ -51,11 +53,11 @@ export function AdminDormitoriesPage() {
             <Table highlightOnHover verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Dormitory</Table.Th>
-                  <Table.Th>Rooms</Table.Th>
-                  <Table.Th>Places</Table.Th>
-                  <Table.Th>Free</Table.Th>
-                  <Table.Th w={160}>Occupancy</Table.Th>
+                  <Table.Th>{t.common.dormitory}</Table.Th>
+                  <Table.Th>{t.common.rooms}</Table.Th>
+                  <Table.Th>{t.common.places}</Table.Th>
+                  <Table.Th>{t.common.free}</Table.Th>
+                  <Table.Th w={160}>{t.common.occupancy}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -73,7 +75,7 @@ export function AdminDormitoriesPage() {
                 ))}
                 {dormitories.length === 0 && (
                   <Table.Tr>
-                    <Table.Td colSpan={5}><Text c="dimmed" ta="center" p="md">No dormitories yet.</Text></Table.Td>
+                    <Table.Td colSpan={5}><Text c="dimmed" ta="center" p="md">{t.dormitories.none}</Text></Table.Td>
                   </Table.Tr>
                 )}
               </Table.Tbody>
@@ -83,16 +85,16 @@ export function AdminDormitoriesPage() {
       )}
 
       <Card withBorder padding="lg">
-        <Title order={4} mb="md">Add a dormitory</Title>
+        <Title order={4} mb="md">{t.dormitories.add}</Title>
         <form onSubmit={create}>
           <Stack>
-            <ErrorAlert error={createError} title="Could not add it" />
+            <ErrorAlert error={createError} title={t.dormitories.addFailed} />
             <Group align="flex-end" grow>
-              <TextInput label="Name" required maxLength={100} value={name} onChange={(e) => setName(e.currentTarget.value)} />
-              <TextInput label="Address" maxLength={300} value={address} onChange={(e) => setAddress(e.currentTarget.value)} />
+              <TextInput label={t.fields.name} required maxLength={100} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+              <TextInput label={t.fields.address} maxLength={300} value={address} onChange={(e) => setAddress(e.currentTarget.value)} />
             </Group>
             <Group>
-              <Button type="submit" loading={busy} disabled={!name.trim()}>Add dormitory</Button>
+              <Button type="submit" loading={busy} disabled={!name.trim()}>{t.dormitories.addButton}</Button>
             </Group>
           </Stack>
         </form>

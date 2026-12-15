@@ -423,8 +423,12 @@ def test_edit_validates_input(client, store, student):
     )
 
     assert response.status_code == 422
-    fields = {f["field"] for f in error(response)["details"]["fields"]}
-    assert fields == {"course", "full_name", "role"}
+    fields = {f["field"]: (f["code"], f["params"]) for f in error(response)["details"]["fields"]}
+    assert fields == {
+        "course": ("less_than_equal", {"le": 6}),
+        "full_name": ("required", {}),
+        "role": ("extra_forbidden", {}),
+    }
 
 
 # Submitting
@@ -542,6 +546,10 @@ def test_student_is_notified_of_admin_changes_only(client, store, student, admin
     assert [n["message"] for n in body["items"]] == [
         "Your application was rejected. Reason: No free places",
         "Your application is under review.",
+    ]
+    assert [(n["status"], n["reason"]) for n in body["items"]] == [
+        ("rejected", "No free places"),
+        ("under_review", None),
     ]
     assert {n["application_id"] for n in body["items"]} == {str(application.id)}
     assert (body["total"], body["unread"]) == (2, 2)

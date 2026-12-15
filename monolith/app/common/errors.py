@@ -44,8 +44,14 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # code and params let the web client word the message in the user's language.
         fields = [
-            {"field": ".".join(str(p) for p in err["loc"][1:]), "message": err["msg"]}
+            {
+                "field": ".".join(str(p) for p in err["loc"][1:]),
+                "code": err["type"],
+                "message": err["msg"],
+                "params": {k: v for k, v in err.get("ctx", {}).items() if isinstance(v, int | str)},
+            }
             for err in exc.errors()
         ]
         return JSONResponse(

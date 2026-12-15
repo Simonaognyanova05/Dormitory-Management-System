@@ -15,30 +15,31 @@ import { NavLink as RouterLink, Outlet, useLocation } from "react-router-dom";
 
 import { api } from "../api/client";
 import { useAuth, useUser } from "../auth/AuthContext";
-import { ROLE_LABELS } from "../labels";
+import { LanguageSwitch, useT } from "../i18n";
 import { ErrorAlert } from "./common";
 
 const STUDENT_LINKS = [
-  { to: "/application", label: "My application", icon: IconFileText },
-  { to: "/notifications", label: "Notifications", icon: IconBell },
-];
+  { to: "/application", label: "myApplication", icon: IconFileText },
+  { to: "/notifications", label: "notifications", icon: IconBell },
+] as const;
 
 const ADMIN_LINKS = [
-  { to: "/admin/dashboard", label: "Dashboard", icon: IconLayoutDashboard },
-  { to: "/admin/applications", label: "Applications", icon: IconUsers },
-  { to: "/admin/dormitories", label: "Dormitories and rooms", icon: IconBuildingCommunity },
-  { to: "/admin/reports", label: "Reports", icon: IconChartBar },
-];
+  { to: "/admin/dashboard", label: "dashboard", icon: IconLayoutDashboard },
+  { to: "/admin/applications", label: "applications", icon: IconUsers },
+  { to: "/admin/dormitories", label: "dormitories", icon: IconBuildingCommunity },
+  { to: "/admin/reports", label: "reports", icon: IconChartBar },
+] as const;
 
 export function Brand() {
+  const t = useT();
   return (
     <Group gap="sm" wrap="nowrap">
       <ThemeIcon size={38} radius="md" color="gold.5" c="navy.9">
         <IconBuildingCommunity size={22} stroke={1.8} />
       </ThemeIcon>
       <div>
-        <Text fw={700} c="white" lh={1.2}>TU Sofia</Text>
-        <Text size="xs" c="navy.2" lh={1.2}>Student dormitories</Text>
+        <Text fw={700} c="white" lh={1.2}>{t.brand.name}</Text>
+        <Text size="xs" c="navy.2" lh={1.2}>{t.brand.tagline}</Text>
       </div>
     </Group>
   );
@@ -70,6 +71,7 @@ function SideLink({ to, label, icon: Icon, active, badge, onClick }: {
 }
 
 export function Layout() {
+  const t = useT();
   const user = useUser();
   const { logout } = useAuth();
   const [opened, { toggle, close }] = useDisclosure();
@@ -109,6 +111,7 @@ export function Layout() {
             <SideLink
               key={link.to}
               {...link}
+              label={t.nav[link.label]}
               active={location.pathname.startsWith(link.to)}
               badge={link.to === "/notifications" && !location.pathname.startsWith(link.to) ? unread : 0}
               onClick={close}
@@ -121,9 +124,10 @@ export function Layout() {
             <Avatar color="gold" variant="filled" radius="xl" c="navy.9">{initials}</Avatar>
             <div style={{ minWidth: 0 }}>
               <Text size="sm" fw={600} c="white" truncate>{user.full_name}</Text>
-              <Text size="xs" c="navy.2">{ROLE_LABELS[user.role]}</Text>
+              <Text size="xs" c="navy.2">{t.roles[user.role]}</Text>
             </div>
           </Group>
+          <LanguageSwitch dark />
           <UnstyledButton
             onClick={() => logout().catch(setLogoutError)}
             px="sm"
@@ -133,14 +137,14 @@ export function Layout() {
           >
             <Group gap="sm">
               <IconLogout size={18} stroke={1.7} />
-              <Text size="sm">Log out</Text>
+              <Text size="sm">{t.nav.logout}</Text>
             </Group>
           </UnstyledButton>
         </Box>
       </AppShell.Navbar>
 
       <AppShell.Main>
-        {logoutError ? <ErrorAlert error={logoutError} title="Could not log out" /> : null}
+        {logoutError ? <ErrorAlert error={logoutError} title={t.nav.logoutFailed} /> : null}
         <Outlet />
       </AppShell.Main>
     </AppShell>

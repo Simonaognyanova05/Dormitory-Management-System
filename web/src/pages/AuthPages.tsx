@@ -7,34 +7,38 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorAlert } from "../components/common";
 import { Brand } from "../components/Layout";
+import { LanguageSwitch, useT } from "../i18n";
 
-const POINTS = [
-  { icon: IconFileCheck, text: "Apply online and upload your documents; the values are read for you." },
-  { icon: IconBell, text: "Follow your application and get notified when its status changes." },
-  { icon: IconHome, text: "See your room as soon as you are placed." },
-];
+const POINT_ICONS = [IconFileCheck, IconBell, IconHome];
 
 function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  const t = useT();
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing={0} mih="100vh">
       <Stack visibleFrom="md" justify="space-between" p={48} bg="navy.9">
         <Brand />
         <Stack gap="lg" maw={440}>
           <Title order={1} c="white" fz={36} lh={1.2}>
-            A place to live while you study.
+            {t.auth.headline}
           </Title>
           <List spacing="md" center>
-            {POINTS.map(({ icon: Icon, text }) => (
+            {t.auth.points.map((text, i) => {
+              const Icon = POINT_ICONS[i];
+              return (
               <List.Item key={text} icon={<ThemeIcon color="gold.5" c="navy.9" radius="xl" size={30}><Icon size={17} /></ThemeIcon>}>
                 <Text c="navy.1" size="sm">{text}</Text>
               </List.Item>
-            ))}
+              );
+            })}
           </List>
         </Stack>
-        <Text size="xs" c="navy.3">Technical University of Sofia · Student dormitories</Text>
+        <Text size="xs" c="navy.3">{t.brand.footer}</Text>
       </Stack>
 
-      <Box bg="gray.0" p="md" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Box bg="gray.0" p="md" pos="relative" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Box pos="absolute" top={16} right={16}>
+          <LanguageSwitch />
+        </Box>
         <Paper shadow="sm" p={36} w="100%" maw={440} withBorder>
           <Group hiddenFrom="md" mb="lg" p="sm" bg="navy.9" style={{ borderRadius: "var(--mantine-radius-md)" }}>
             <Brand />
@@ -49,6 +53,7 @@ function AuthCard({ title, subtitle, children }: { title: string; subtitle: stri
 }
 
 export function LoginPage() {
+  const t = useT();
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -71,21 +76,21 @@ export function LoginPage() {
   }
 
   return (
-    <AuthCard title="Welcome back" subtitle="Log in to follow your application or manage the dormitories.">
+    <AuthCard title={t.auth.loginTitle} subtitle={t.auth.loginSubtitle}>
       <form onSubmit={submit}>
         <Stack>
-          <ErrorAlert error={error} title="Could not log in" />
-          <TextInput label="Email" type="email" required autoComplete="email"
+          <ErrorAlert error={error} title={t.auth.loginFailed} />
+          <TextInput label={t.fields.email} type="email" required autoComplete="email"
             value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
-          <PasswordInput label="Password" required autoComplete="current-password"
+          <PasswordInput label={t.fields.password} required autoComplete="current-password"
             value={password} onChange={(e) => setPassword(e.currentTarget.value)} />
           <Button type="submit" loading={busy} size="md" mt="xs">
-            Log in
+            {t.auth.login}
           </Button>
           <Text size="sm" ta="center">
-            No account yet?{" "}
+            {t.auth.noAccount}{" "}
             <Anchor component={Link} to="/register">
-              Register
+              {t.auth.register}
             </Anchor>
           </Text>
         </Stack>
@@ -95,6 +100,7 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
+  const t = useT();
   const { login } = useAuth();
   const navigate = useNavigate();
   const [fullName, setFullName] = useState("");
@@ -122,27 +128,27 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthCard title="Create a student account" subtitle="You need an account to apply for a dormitory place.">
+    <AuthCard title={t.auth.registerTitle} subtitle={t.auth.registerSubtitle}>
       <form onSubmit={submit}>
         <Stack>
-          <ErrorAlert error={error} title="Could not register" />
-          <TextInput label="Full name" required maxLength={200} autoComplete="name"
+          <ErrorAlert error={error} title={t.auth.registerFailed} />
+          <TextInput label={t.fields.full_name} required maxLength={200} autoComplete="name"
             value={fullName} onChange={(e) => setFullName(e.currentTarget.value)} />
-          <TextInput label="Email" type="email" required autoComplete="email"
+          <TextInput label={t.fields.email} type="email" required autoComplete="email"
             value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
-          <PasswordInput label="Password" description="At least 8 characters" required
+          <PasswordInput label={t.fields.password} description={t.auth.passwordHint} required
             minLength={8} maxLength={128} autoComplete="new-password"
             value={password} onChange={(e) => setPassword(e.currentTarget.value)} />
-          <PasswordInput label="Repeat the password" required autoComplete="new-password"
-            error={mismatch ? "The passwords do not match." : undefined}
+          <PasswordInput label={t.auth.repeatPassword} required autoComplete="new-password"
+            error={mismatch ? t.auth.passwordsDiffer : undefined}
             value={repeat} onChange={(e) => setRepeat(e.currentTarget.value)} />
           <Button type="submit" loading={busy} disabled={mismatch} size="md" mt="xs">
-            Register
+            {t.auth.register}
           </Button>
           <Text size="sm" ta="center">
-            Already registered?{" "}
+            {t.auth.haveAccount}{" "}
             <Anchor component={Link} to="/login">
-              Log in
+              {t.auth.login}
             </Anchor>
           </Text>
         </Stack>

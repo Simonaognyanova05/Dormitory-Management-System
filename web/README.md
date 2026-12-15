@@ -53,15 +53,23 @@ src/
   auth/              who is logged in (checks /api/auth/me on load)
   components/        layout, status badge, error alert, history, applicant form
   pages/             one file per screen
-  labels.ts          status names and colours, the admin's next steps
+  i18n/              English (en.ts) and Bulgarian (bg.ts) texts, the language switch, date formats
+  labels.ts          colours, the admin's next steps, which documents are read automatically
 ```
+
+**Languages.** Every text is in `i18n/en.ts` and `i18n/bg.ts`; `bg.ts` is typed as `en.ts`, so
+`npm run typecheck` fails if a key is missing. Components read them with `const t = useT()`. The
+language is chosen with the switch in the sidebar or on the login page, kept in `localStorage`, and on
+the first visit follows the browser (`bg*` → Bulgarian, otherwise English).
 
 **Authentication.** Login sets an HttpOnly session cookie that JavaScript cannot read. Login and
 `/api/auth/me` also return a CSRF token; the client keeps it in memory and sends it as
 `X-CSRFToken` with every POST, PATCH, PUT and DELETE.
 
 **Errors.** The API answers errors as `{"error": {"code", "message", "details"}}`. `ErrorAlert`
-shows the message plus `details.fields` (422 validation) or `details.missing` (422 on submit).
+words the message from `code` in the chosen language (the server's English `message` if the code is
+not in `errors`), plus `details.fields` (422 validation, by each field's `code` and `params`) or
+`details.missing` (422 on submit). Notifications are worded from their `status` and `reason`.
 
 **Admin actions.** `ADMIN_ACTIONS` in `labels.ts` mirrors the transitions table in
 `monolith/app/modules/applications/service.py`, only to decide which buttons to show. The server checks

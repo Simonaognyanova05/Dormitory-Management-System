@@ -1,6 +1,7 @@
 import { NumberInput, SimpleGrid, TextInput, Textarea } from "@mantine/core";
 
 import type { ApplicantData, ApplicationUpdate, FieldError } from "../api/types";
+import { fieldErrorMessage, useT } from "../i18n";
 
 export interface ApplicantValues {
   full_name: string;
@@ -42,31 +43,34 @@ interface Props {
 }
 
 export function ApplicantForm({ values, onChange, readOnly, email, fieldErrors = [], missing }: Props) {
+  const t = useT();
   const set = <K extends keyof ApplicantValues>(key: K, value: ApplicantValues[K]) =>
     onChange({ ...values, [key]: value });
-  const errorOf = (name: string) =>
-    fieldErrors.find((f) => f.field === name)?.message ??
-    (missing?.has(name) ? "Required before submitting." : undefined);
+  const errorOf = (name: string) => {
+    const error = fieldErrors.find((f) => f.field === name);
+    if (error) return fieldErrorMessage(t, error);
+    return missing?.has(name) ? t.application.requiredBeforeSubmit : undefined;
+  };
 
   return (
     <SimpleGrid cols={{ base: 1, sm: 2 }}>
-      <TextInput label="Full name" required readOnly={readOnly} maxLength={200}
+      <TextInput label={t.fields.full_name} required readOnly={readOnly} maxLength={200}
         value={values.full_name} error={errorOf("full_name")}
         onChange={(e) => set("full_name", e.currentTarget.value)} />
-      <TextInput label="Email" value={email} readOnly disabled />
-      <TextInput label="Faculty number" readOnly={readOnly} maxLength={12}
+      <TextInput label={t.fields.email} value={email} readOnly disabled />
+      <TextInput label={t.fields.faculty_number} readOnly={readOnly} maxLength={12}
         value={values.faculty_number} error={errorOf("faculty_number")}
         onChange={(e) => set("faculty_number", e.currentTarget.value)} />
-      <TextInput label="Phone" readOnly={readOnly} maxLength={32} type="tel"
+      <TextInput label={t.fields.phone} readOnly={readOnly} maxLength={32} type="tel"
         value={values.phone} error={errorOf("phone")}
         onChange={(e) => set("phone", e.currentTarget.value)} />
-      <TextInput label="Specialty" readOnly={readOnly} maxLength={200}
+      <TextInput label={t.fields.specialty} readOnly={readOnly} maxLength={200}
         value={values.specialty} error={errorOf("specialty")}
         onChange={(e) => set("specialty", e.currentTarget.value)} />
-      <NumberInput label="Course" readOnly={readOnly} min={1} max={6} allowDecimal={false}
+      <NumberInput label={t.fields.course} readOnly={readOnly} min={1} max={6} allowDecimal={false}
         value={values.course} error={errorOf("course")}
         onChange={(value) => set("course", typeof value === "number" ? value : "")} />
-      <Textarea label="Permanent address" readOnly={readOnly} maxLength={300} autosize minRows={2}
+      <Textarea label={t.fields.permanent_address} readOnly={readOnly} maxLength={300} autosize minRows={2}
         value={values.permanent_address} error={errorOf("permanent_address")}
         style={{ gridColumn: "1 / -1" }}
         onChange={(e) => set("permanent_address", e.currentTarget.value)} />

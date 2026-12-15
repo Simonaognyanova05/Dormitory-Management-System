@@ -2,13 +2,22 @@ import { Card, Center, Group, Loader, Pagination, Stack, Text } from "@mantine/c
 import { useEffect, useState } from "react";
 
 import { api } from "../api/client";
-import type { NotificationPage } from "../api/types";
+import type { Notification, NotificationPage } from "../api/types";
 import { ErrorAlert, PageHeader } from "../components/common";
-import { formatDate } from "../labels";
+import { formatDate, useT } from "../i18n";
+import type { Messages } from "../i18n/en";
 
 const PAGE_SIZE = 20;
 
+function messageOf(t: Messages, n: Notification): string {
+  if (!n.status) return n.message;
+  const text = t.notifications.byStatus[n.status]
+    ?? t.notifications.other(t.status[n.status as keyof Messages["status"]] ?? n.status);
+  return n.reason ? `${text} ${t.common.reasonLine(n.reason)}` : text;
+}
+
 export function NotificationsPage() {
+  const t = useT();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<NotificationPage | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -33,17 +42,17 @@ export function NotificationsPage() {
 
   return (
     <Stack maw={720}>
-      <PageHeader title="Notifications" description="Changes to your application." />
+      <PageHeader title={t.notifications.title} description={t.notifications.description} />
       <ErrorAlert error={error} />
       {!data && !error && (
         <Center p="xl">
           <Loader />
         </Center>
       )}
-      {data?.items.length === 0 && <Text c="dimmed">No notifications yet.</Text>}
+      {data?.items.length === 0 && <Text c="dimmed">{t.notifications.none}</Text>}
       {data?.items.map((n) => (
         <Card key={n.id} withBorder padding="md" bg={n.read_at ? undefined : "var(--mantine-primary-color-light)"}>
-          <Text size="sm" fw={n.read_at ? undefined : 500}>{n.message}</Text>
+          <Text size="sm" fw={n.read_at ? undefined : 500}>{messageOf(t, n)}</Text>
           <Text size="xs" c="dimmed">{formatDate(n.created_at)}</Text>
         </Card>
       ))}

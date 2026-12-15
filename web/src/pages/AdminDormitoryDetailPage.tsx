@@ -5,10 +5,12 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { DormitoryDetail, Placement, Room } from "../api/types";
 import { ErrorAlert, PageHeader } from "../components/common";
-import { PlacementActions, formatDay } from "../components/Placements";
+import { PlacementActions } from "../components/Placements";
+import { formatDay, useT } from "../i18n";
 import { OccupancyBar } from "./AdminDormitoriesPage";
 
 export function AdminDormitoryDetailPage() {
+  const t = useT();
   const { id = "" } = useParams();
   const [dormitory, setDormitory] = useState<DormitoryDetail | null>(null);
   const [residents, setResidents] = useState<Placement[]>([]);
@@ -21,7 +23,7 @@ export function AdminDormitoryDetailPage() {
 
   useEffect(load, [load]);
 
-  const back = <Anchor component={Link} to="/admin/dormitories" size="sm">← All dormitories</Anchor>;
+  const back = <Anchor component={Link} to="/admin/dormitories" size="sm">{t.dormitories.back}</Anchor>;
   if (!dormitory) {
     return <Stack>{back}{error ? <ErrorAlert error={error} /> : <Center p="xl"><Loader /></Center>}</Stack>;
   }
@@ -31,22 +33,22 @@ export function AdminDormitoryDetailPage() {
       {back}
       <PageHeader title={dormitory.name} description={dormitory.address} />
       <SimpleGrid cols={{ base: 2, sm: 4 }}>
-        <Stat label="Rooms" value={dormitory.rooms} />
-        <Stat label="Places" value={dormitory.capacity} />
-        <Stat label="Occupied" value={dormitory.occupied} />
-        <Stat label="Free" value={dormitory.free} />
+        <Stat label={t.common.rooms} value={dormitory.rooms} />
+        <Stat label={t.common.places} value={dormitory.capacity} />
+        <Stat label={t.common.occupied} value={dormitory.occupied} />
+        <Stat label={t.common.free} value={dormitory.free} />
       </SimpleGrid>
 
       <Card withBorder padding="lg">
-        <Title order={4} mb="md">Rooms</Title>
+        <Title order={4} mb="md">{t.common.rooms}</Title>
         <ErrorAlert error={error} />
         <Table verticalSpacing="xs">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Room</Table.Th>
-              <Table.Th w={180}>Capacity</Table.Th>
-              <Table.Th>Occupied</Table.Th>
-              <Table.Th w={140}>Occupancy</Table.Th>
+              <Table.Th>{t.common.room}</Table.Th>
+              <Table.Th w={180}>{t.common.places}</Table.Th>
+              <Table.Th>{t.common.occupied}</Table.Th>
+              <Table.Th w={140}>{t.common.occupancy}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -59,9 +61,9 @@ export function AdminDormitoryDetailPage() {
       </Card>
 
       <Card withBorder padding="lg">
-        <Title order={4} mb="md">Residents</Title>
+        <Title order={4} mb="md">{t.dormitories.residents}</Title>
         {residents.length === 0 ? (
-          <Text c="dimmed" size="sm">Nobody is placed here yet. Students are placed from their approved application.</Text>
+          <Text c="dimmed" size="sm">{t.dormitories.nobody}</Text>
         ) : (
           <Table verticalSpacing="xs">
             <Table.Tbody>
@@ -70,8 +72,8 @@ export function AdminDormitoryDetailPage() {
                   <Table.Td>
                     <Anchor component={Link} to={`/admin/applications/${p.application_id}`} size="sm">{p.student_name}</Anchor>
                   </Table.Td>
-                  <Table.Td>Room {p.room_number}</Table.Td>
-                  <Table.Td>since {formatDay(p.start_date)}</Table.Td>
+                  <Table.Td>{t.dormitories.roomLine(p.room_number)}</Table.Td>
+                  <Table.Td>{t.dormitories.since(formatDay(p.start_date))}</Table.Td>
                   <Table.Td><PlacementActions placement={p} onChanged={load} /></Table.Td>
                 </Table.Tr>
               ))}
@@ -93,6 +95,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 function RoomRow({ dormitoryId, room, onChanged }: { dormitoryId: string; room: Room; onChanged: () => void }) {
+  const t = useT();
   const [capacity, setCapacity] = useState<number | string>(room.capacity);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -118,7 +121,7 @@ function RoomRow({ dormitoryId, room, onChanged }: { dormitoryId: string; room: 
         <Table.Td>
           <Group gap="xs" wrap="nowrap">
             <NumberInput size="xs" w={70} min={1} max={20} allowDecimal={false} value={capacity} onChange={setCapacity} />
-            {changed && <Button size="xs" loading={busy} onClick={save}>Save</Button>}
+            {changed && <Button size="xs" loading={busy} onClick={save}>{t.common.save}</Button>}
           </Group>
         </Table.Td>
         <Table.Td>{room.occupied} / {room.capacity}</Table.Td>
@@ -126,7 +129,7 @@ function RoomRow({ dormitoryId, room, onChanged }: { dormitoryId: string; room: 
       </Table.Tr>
       {error ? (
         <Table.Tr>
-          <Table.Td colSpan={4}><ErrorAlert error={error} title="Could not change the room" /></Table.Td>
+          <Table.Td colSpan={4}><ErrorAlert error={error} title={t.dormitories.roomChangeFailed} /></Table.Td>
         </Table.Tr>
       ) : null}
     </>
@@ -134,6 +137,7 @@ function RoomRow({ dormitoryId, room, onChanged }: { dormitoryId: string; room: 
 }
 
 function AddRoom({ dormitoryId, onAdded }: { dormitoryId: string; onAdded: () => void }) {
+  const t = useT();
   const [number, setNumber] = useState("");
   const [capacity, setCapacity] = useState<number | string>(2);
   const [error, setError] = useState<unknown>(null);
@@ -157,12 +161,12 @@ function AddRoom({ dormitoryId, onAdded }: { dormitoryId: string; onAdded: () =>
   return (
     <form onSubmit={add}>
       <Stack gap="xs" mt="md">
-        <ErrorAlert error={error} title="Could not add the room" />
+        <ErrorAlert error={error} title={t.dormitories.roomAddFailed} />
         <Group align="flex-end">
-          <TextInput label="Room number" required maxLength={20} w={140} value={number}
+          <TextInput label={t.fields.number} required maxLength={20} w={140} value={number}
             onChange={(e) => setNumber(e.currentTarget.value)} />
-          <NumberInput label="Places" min={1} max={20} allowDecimal={false} w={100} value={capacity} onChange={setCapacity} />
-          <Button type="submit" variant="default" loading={busy} disabled={!number.trim()}>Add room</Button>
+          <NumberInput label={t.fields.capacity} min={1} max={20} allowDecimal={false} w={100} value={capacity} onChange={setCapacity} />
+          <Button type="submit" variant="default" loading={busy} disabled={!number.trim()}>{t.dormitories.addRoom}</Button>
         </Group>
       </Stack>
     </form>

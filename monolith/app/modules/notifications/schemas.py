@@ -12,6 +12,8 @@ class NotificationOut(BaseModel):
     id: uuid.UUID
     application_id: uuid.UUID | None
     message: str
+    status: str | None
+    reason: str | None
     created_at: datetime
     read_at: datetime | None
 

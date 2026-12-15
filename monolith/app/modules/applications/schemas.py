@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.modules.applications.models import ApplicationStatus
 
@@ -26,7 +27,7 @@ class ApplicationUpdate(BaseModel):
     @classmethod
     def full_name_not_empty(cls, value: str | None) -> str:
         if value is None or not value.strip():
-            raise ValueError("Full name cannot be empty.")
+            raise PydanticCustomError("required", "Full name cannot be empty.")
         return value.strip()
 
     @field_validator("phone", "faculty_number", "specialty", "permanent_address")

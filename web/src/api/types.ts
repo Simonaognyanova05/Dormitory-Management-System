@@ -69,7 +69,9 @@ export interface ApplicationSummary {
 export interface Notification {
   id: string;
   application_id: string | null;
-  message: string;
+  message: string; // English
+  status: string | null;
+  reason: string | null;
   created_at: string;
   read_at: string | null;
 }
@@ -103,7 +105,9 @@ export interface MissingItem {
 
 export interface FieldError {
   field: string;
+  code?: string;
   message: string;
+  params?: Record<string, string | number>;
 }
 
 export type DocumentType =

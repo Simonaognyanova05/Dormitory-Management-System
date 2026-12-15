@@ -4,17 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { DocumentField, DocumentInfo, DocumentType, LetterEvaluation } from "../api/types";
 import { useUser } from "../auth/AuthContext";
-import {
-  AUTO_READ_TYPES,
-  DOCUMENT_TYPE_LABELS,
-  ELIGIBILITY_LABELS,
-  EXTRACTION_ERRORS,
-  FIELD_LABELS,
-  ISSUE_LABELS,
-  ON_REQUEST_TYPES,
-  PROCESSING_LABELS,
-  formatDate,
-} from "../labels";
+import { fieldErrorMessage, formatDate, useT } from "../i18n";
+import { AUTO_READ_TYPES, ELIGIBILITY_COLORS, ON_REQUEST_TYPES, PROCESSING_COLORS } from "../labels";
 import { ErrorAlert } from "./common";
 
 const TYPES_WITH_FIELDS: DocumentType[] = [
@@ -35,6 +26,7 @@ interface Props {
 }
 
 export function DocumentsPanel({ applicationId, editable, onConfirmed }: Props) {
+  const t = useT();
   const [documents, setDocuments] = useState<DocumentInfo[] | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -64,12 +56,12 @@ export function DocumentsPanel({ applicationId, editable, onConfirmed }: Props) 
 
   return (
     <Card withBorder padding="lg">
-      <Title order={4} mb="md">Documents</Title>
+      <Title order={4} mb="md">{t.documents.title}</Title>
       <Stack>
         <ErrorAlert error={error} />
         {editable && <UploadForm applicationId={applicationId} onUploaded={load} />}
         {documents === null && !error && <Loader size="sm" />}
-        {documents?.length === 0 && <Text c="dimmed" size="sm">No documents uploaded yet.</Text>}
+        {documents?.length === 0 && <Text c="dimmed" size="sm">{t.documents.none}</Text>}
         {documents?.map((document) => (
           <DocumentCard
             key={document.id}
@@ -88,6 +80,7 @@ export function DocumentsPanel({ applicationId, editable, onConfirmed }: Props) 
 }
 
 function UploadForm({ applicationId, onUploaded }: { applicationId: string; onUploaded: () => void }) {
+  const t = useT();
   const [docType, setDocType] = useState<DocumentType>("student_status_certificate");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,20 +103,20 @@ function UploadForm({ applicationId, onUploaded }: { applicationId: string; onUp
 
   return (
     <Stack gap="xs">
-      <ErrorAlert error={error} title="Could not upload" />
+      <ErrorAlert error={error} title={t.documents.uploadFailed} />
       <Group align="flex-end">
         <Select
-          label="Type"
-          data={Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+          label={t.documents.type}
+          data={Object.entries(t.documentTypes).map(([value, label]) => ({ value, label }))}
           value={docType}
           onChange={(value) => value && setDocType(value as DocumentType)}
           allowDeselect={false}
           w={{ base: "100%", sm: 240 }}
         />
         <FileInput
-          label="File"
-          description="PDF, JPG or PNG, up to 10 MB"
-          placeholder="Choose a file"
+          label={t.documents.file}
+          description={t.documents.fileHint}
+          placeholder={t.documents.chooseFile}
           accept="application/pdf,image/jpeg,image/png"
           value={file}
           onChange={setFile}
@@ -131,7 +124,7 @@ function UploadForm({ applicationId, onUploaded }: { applicationId: string; onUp
           w={{ base: "100%", sm: 260 }}
         />
         <Button onClick={upload} disabled={!file} loading={busy}>
-          Upload
+          {t.documents.upload}
         </Button>
       </Group>
     </Stack>
@@ -151,9 +144,10 @@ function DocumentCard({
 }) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const status = PROCESSING_LABELS[document.processing_status];
+  const t = useT();
   const running = RUNNING.has(document.processing_status);
-  const failure = EXTRACTION_ERRORS[document.extraction_error ?? ""];
+  const failure = t.extractionErrors[document.extraction_error ?? ""];
+  const typeLabel = t.documentTypes[document.doc_type];
   // A problem with the file itself (scanned, too large...): reading the same file again cannot help.
   const fileProblem = document.processing_status === "failed" && failure?.student !== undefined;
   const readable = AUTO_READ_TYPES.includes(document.doc_type) || ON_REQUEST_TYPES.includes(document.doc_type);
@@ -179,7 +173,7 @@ function DocumentCard({
     <Card withBorder padding="md" radius="sm">
       <Group justify="space-between" align="flex-start" mb="xs">
         <div>
-          <Text fw={500}>{DOCUMENT_TYPE_LABELS[document.doc_type]}</Text>
+          <Text fw={500}>{typeLabel}</Text>
           <Anchor href={api.documentFileUrl(document.id)} target="_blank" rel="noopener" size="sm">
             {document.original_filename}
           </Anchor>
@@ -190,25 +184,25 @@ function DocumentCard({
         <Group gap="xs">
           {running && <Loader size="xs" />}
           {TYPES_WITH_FIELDS.includes(document.doc_type) && document.fields_confirmed ? (
-            <Badge color="green">Values confirmed</Badge>
+            <Badge color="green">{t.documents.confirmed}</Badge>
           ) : (
-            <Badge color={status.color} variant="light">{status.label}</Badge>
+            <Badge color={PROCESSING_COLORS[document.processing_status]} variant="light">
+              {t.processing[document.processing_status]}
+            </Badge>
           )}
         </Group>
       </Group>
 
       {document.processing_status === "failed" && (
-        <Alert color="red" variant="light" mb="xs" title="Could not be read automatically">
+        <Alert color="red" variant="light" mb="xs" title={t.documents.readFailed}>
           {isAdmin
-            ? `${failure?.admin ?? "Unexpected error: see the worker log."} (${document.extraction_error ?? "unknown"})`
-            : (failure?.student ??
-              `The file is kept: ${isLetter ? "try again later." : "enter the values below by hand, or try again."}`)}
+            ? `${failure?.admin ?? t.documents.unexpected} (${document.extraction_error ?? "unknown"})`
+            : (failure?.student ?? (isLetter ? t.documents.keptLetter : t.documents.keptOther))}
         </Alert>
       )}
       {document.extraction_warning === "document_type_mismatch" && (
         <Alert color="orange" variant="light" mb="xs">
-          This does not look like a {DOCUMENT_TYPE_LABELS[document.doc_type].toLowerCase()}. Check that you
-          uploaded the right file before confirming the values.
+          {t.documents.mismatch(typeLabel)}
         </Alert>
       )}
       <ErrorAlert error={error} />
@@ -223,11 +217,11 @@ function DocumentCard({
         <Group mt="sm" gap="xs">
           {canReadAgain && (
             <Button size="xs" variant="default" loading={busy} onClick={() => act(() => api.startExtraction(document.id))}>
-              {neverRead ? "Fill in automatically" : "Read again"}
+              {neverRead ? t.documents.fillIn : t.documents.readAgain}
             </Button>
           )}
           <Button size="xs" variant="subtle" color="red" loading={busy} onClick={() => act(() => api.deleteDocument(document.id))}>
-            Delete
+            {t.common.delete}
           </Button>
         </Group>
       )}
@@ -248,6 +242,7 @@ function FieldsForm({
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   const show = useCallback((rows: DocumentField[]) => {
     setFields(rows);
@@ -277,24 +272,28 @@ function FieldsForm({
   const fieldErrors = (error instanceof ApiError ? error.fields : []).filter((f) =>
     fields.some((field) => field.name === f.field),
   );
+  const fieldError = (name: string) => {
+    const found = fieldErrors.find((f) => f.field === name);
+    return found && fieldErrorMessage(t, found);
+  };
 
   return (
     <Stack gap="xs">
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {fields.map((field) => {
-          const issue = field.issues.map((code) => ISSUE_LABELS[code] ?? code).join(", ");
+          const issue = field.issues.map((code) => t.issues[code] ?? code).join(", ");
           const changed = field.extracted_value !== null && values[field.name] !== field.extracted_value;
           return (
             <TextInput
               key={field.name}
-              label={FIELD_LABELS[field.name] ?? field.name}
+              label={t.fields[field.name] ?? field.name}
               value={values[field.name] ?? ""}
               readOnly={!editable}
               maxLength={300}
               onChange={(e) => setValues({ ...values, [field.name]: e.currentTarget.value })}
-              error={fieldErrors.find((f) => f.field === field.name)?.message}
+              error={fieldError(field.name)}
               description={
-                issue ? `Check this: ${issue.toLowerCase()}` : changed ? `Read as: ${field.extracted_value}` : undefined
+                issue ? t.documents.checkThis(issue) : changed ? t.documents.readAs(field.extracted_value ?? "") : undefined
               }
               styles={issue ? { input: { borderColor: "var(--mantine-color-orange-6)" } } : undefined}
             />
@@ -304,7 +303,7 @@ function FieldsForm({
       {editable && (
         <Group>
           <Button size="xs" onClick={confirm} loading={busy}>
-            {document.fields_confirmed ? "Save changes" : "Confirm values"}
+            {document.fields_confirmed ? t.documents.saveChanges : t.documents.confirm}
           </Button>
           <ErrorAlert error={fieldErrors.length ? null : error} />
         </Group>
@@ -317,34 +316,36 @@ function FieldsForm({
 function EvaluationView({ documentId }: { documentId: string }) {
   const [evaluation, setEvaluation] = useState<LetterEvaluation | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const t = useT();
 
   useEffect(() => {
     api.getEvaluation(documentId).then(setEvaluation).catch(setError);
   }, [documentId]);
 
   if (!evaluation) return error ? <ErrorAlert error={error} /> : <Loader size="sm" />;
-  const result = ELIGIBILITY_LABELS[evaluation.eligibility_result];
 
   return (
     <Stack gap="xs">
       <Group gap="xs">
-        <Text fw={500}>AI score: {evaluation.overall_score.toFixed(2)} / 5</Text>
-        <Badge color={result.color} variant="light">{result.label}</Badge>
+        <Text fw={500}>{t.documents.aiScore(evaluation.overall_score.toFixed(2))}</Text>
+        <Badge color={ELIGIBILITY_COLORS[evaluation.eligibility_result]} variant="light">
+          {t.eligibility[evaluation.eligibility_result]}
+        </Badge>
       </Group>
       <Table withRowBorders={false} verticalSpacing={2}>
         <Table.Tbody>
           {Object.entries(evaluation.scores).map(([key, s]) => (
             <Table.Tr key={key}>
-              <Table.Td>{s.criterion}</Table.Td>
+              <Table.Td>{t.criteria[key] ?? s.criterion}</Table.Td>
               <Table.Td>{s.score.toFixed(1)}</Table.Td>
             </Table.Tr>
           ))}
           {Object.entries(evaluation.eligibility).map(([key, e]) => (
             <Table.Tr key={key}>
-              <Table.Td>{e.requirement}</Table.Td>
+              <Table.Td>{t.conditions[key] ?? e.requirement}</Table.Td>
               <Table.Td>
-                <Badge size="sm" variant="light" color={ELIGIBILITY_LABELS[e.status].color}>
-                  {ELIGIBILITY_LABELS[e.status].label}
+                <Badge size="sm" variant="light" color={ELIGIBILITY_COLORS[e.status]}>
+                  {t.eligibility[e.status]}
                 </Badge>
               </Table.Td>
             </Table.Tr>
@@ -352,7 +353,7 @@ function EvaluationView({ documentId }: { documentId: string }) {
         </Table.Tbody>
       </Table>
       <Text size="xs" c="dimmed">
-        Assessed from the letter alone. Check the conditions against official documents.
+        {t.documents.aiNotice}
       </Text>
     </Stack>
   );

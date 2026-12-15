@@ -8,7 +8,7 @@ import { ApplicantForm, changesBetween, valuesFrom, type ApplicantValues } from 
 import { ErrorAlert, PageHeader, StatusBadge, StatusHistory } from "../components/common";
 import { DocumentsPanel } from "../components/DocumentsPanel";
 import { MyPlacement } from "../components/Placements";
-import { STATUS_LABELS, formatDate } from "../labels";
+import { formatDate, useT } from "../i18n";
 
 /** Which step of the process the application is on: fill in, submitted, under review, decided. */
 const STEP: Record<ApplicationStatus, number> = {
@@ -16,20 +16,23 @@ const STEP: Record<ApplicationStatus, number> = {
 };
 
 function Progress({ status }: { status: ApplicationStatus }) {
+  const t = useT();
+  const s = t.application.steps;
   const rejected = status === "rejected";
   return (
     <Card>
       <Stepper active={STEP[status]} size="sm" color={rejected ? "red" : undefined} allowNextStepsSelect={false}>
-        <Stepper.Step label="Fill in" description={status === "needs_correction" ? "Correction asked" : "Details and documents"} />
-        <Stepper.Step label="Submitted" description="Waiting for review" />
-        <Stepper.Step label="Under review" description="Checked by the office" />
-        <Stepper.Step label="Decision" description={rejected ? "Rejected" : status === "approved" ? "Approved" : "Approved or rejected"} />
+        <Stepper.Step label={s.fillIn} description={status === "needs_correction" ? s.correctionAsked : s.fillInHint} />
+        <Stepper.Step label={s.submitted} description={s.submittedHint} />
+        <Stepper.Step label={s.underReview} description={s.underReviewHint} />
+        <Stepper.Step label={s.decision} description={rejected || status === "approved" ? t.status[status] : s.decisionHint} />
       </Stepper>
     </Card>
   );
 }
 
 export function MyApplicationPage() {
+  const t = useT();
   // undefined: loading; null: the student has no application yet.
   const [application, setApplication] = useState<ApplicationDetail | null | undefined>(undefined);
   const [values, setValues] = useState<ApplicantValues | null>(null);
@@ -119,20 +122,17 @@ export function MyApplicationPage() {
   if (application === null) {
     return (
       <Stack maw={720}>
-        <PageHeader title="My application" />
+        <PageHeader title={t.application.title} />
         <ErrorAlert error={error} />
         <Card p={40}>
           <Stack align="center" ta="center" gap="sm">
             <ThemeIcon size={64} radius="xl" variant="light">
               <IconHomePlus size={34} stroke={1.5} />
             </ThemeIcon>
-            <Title order={3}>Apply for a dormitory place</Title>
-            <Text c="dimmed" maw={420}>
-              Fill in your details, upload your student status certificate and submit. You can follow every
-              step here.
-            </Text>
+            <Title order={3}>{t.application.emptyTitle}</Title>
+            <Text c="dimmed" maw={420}>{t.application.emptyText}</Text>
             <Button size="md" mt="sm" onClick={create} loading={busy === "create"}>
-              Start an application
+              {t.application.start}
             </Button>
           </Stack>
         </Card>
@@ -145,36 +145,36 @@ export function MyApplicationPage() {
 
   return (
     <Stack maw={900}>
-      <PageHeader title="My application" description={`Started ${formatDate(application.created_at)}`}>
+      <PageHeader title={t.application.title} description={t.application.started(formatDate(application.created_at))}>
         <StatusBadge status={application.status} />
       </PageHeader>
       <Progress status={application.status} />
 
       {application.status === "needs_correction" && application.admin_note && (
-        <Alert color="orange" title="The administration asks for a correction">
+        <Alert color="orange" title={t.application.correctionTitle}>
           {application.admin_note}
         </Alert>
       )}
       {application.status === "approved" && <MyPlacement />}
       {application.status === "approved" && (
-        <Alert color="green" title="Your application is approved">
+        <Alert color="green" title={t.application.approvedTitle}>
           {application.decision_reason}
         </Alert>
       )}
       {application.status === "rejected" && (
-        <Alert color="red" title="Your application was rejected">
+        <Alert color="red" title={t.application.rejectedTitle}>
           <Text size="sm">{application.decision_reason}</Text>
           <Button mt="sm" size="xs" variant="white" color="red" onClick={create} loading={busy === "create"}>
-            Start a new application
+            {t.application.startNew}
           </Button>
         </Alert>
       )}
 
-      <ErrorAlert error={error} title={apiError?.code === "incomplete_application" ? "Not ready to submit" : undefined} />
-      {saved && <Alert color="green" withCloseButton onClose={() => setSaved(false)}>Saved.</Alert>}
+      <ErrorAlert error={error} title={apiError?.code === "incomplete_application" ? t.application.notReady : undefined} />
+      {saved && <Alert color="green" withCloseButton onClose={() => setSaved(false)}>{t.application.saved}</Alert>}
 
       <Card>
-        <Title order={4} mb="md">Your details</Title>
+        <Title order={4} mb="md">{t.application.yourDetails}</Title>
         {values && (
           <ApplicantForm
             values={values}
@@ -186,9 +186,7 @@ export function MyApplicationPage() {
           />
         )}
         {!application.editable && (
-          <Text size="sm" c="dimmed" mt="md">
-            The application cannot be changed while it is {STATUS_LABELS[application.status].toLowerCase()}.
-          </Text>
+          <Text size="sm" c="dimmed" mt="md">{t.application.locked(t.status[application.status])}</Text>
         )}
       </Card>
 
@@ -197,19 +195,19 @@ export function MyApplicationPage() {
       {application.editable && (
         <Group justify="flex-end">
           <Button variant="default" onClick={save} disabled={!dirty} loading={busy === "save"}>
-            Save
+            {t.common.save}
           </Button>
           <Button onClick={submit} loading={busy === "submit"}>
-            {application.status === "needs_correction" ? "Submit again" : "Submit application"}
+            {application.status === "needs_correction" ? t.application.submitAgain : t.application.submit}
           </Button>
         </Group>
       )}
 
       <Card>
-        <Title order={4} mb="md">History</Title>
+        <Title order={4} mb="md">{t.common.history}</Title>
         <Text size="sm" c="dimmed" mb="sm">
-          Created {formatDate(application.created_at)}
-          {application.submitted_at && ` · submitted ${formatDate(application.submitted_at)}`}
+          {t.common.created(formatDate(application.created_at))}
+          {application.submitted_at && t.common.submittedOn(formatDate(application.submitted_at))}
         </Text>
         <StatusHistory history={application.history} />
       </Card>

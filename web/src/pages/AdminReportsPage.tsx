@@ -5,17 +5,19 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { ApplicationsByStatus, DormitoryDetail, DormitorySummary, OccupancyReport, Placement, Room } from "../api/types";
 import { ErrorAlert, PageHeader, StatusBadge } from "../components/common";
+import { useT } from "../i18n";
 import { OccupancyBar } from "./AdminDormitoriesPage";
 
 export function AdminReportsPage() {
+  const t = useT();
   return (
     <Stack maw={1000}>
-      <PageHeader title="Reports" description="Who lives where, how full the dormitories are, and where the applications stand." />
+      <PageHeader title={t.nav.reports} description={t.reports.description} />
       <Tabs defaultValue="floor" keepMounted={false}>
         <Tabs.List mb="md">
-          <Tabs.Tab value="floor">Floor plan</Tabs.Tab>
-          <Tabs.Tab value="occupancy">Occupancy</Tabs.Tab>
-          <Tabs.Tab value="applications">Applications by status</Tabs.Tab>
+          <Tabs.Tab value="floor">{t.reports.floorPlan}</Tabs.Tab>
+          <Tabs.Tab value="occupancy">{t.reports.occupancy}</Tabs.Tab>
+          <Tabs.Tab value="applications">{t.reports.byStatus}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="floor"><FloorPlanReport /></Tabs.Panel>
         <Tabs.Panel value="occupancy"><OccupancyReportView /></Tabs.Panel>
@@ -27,6 +29,7 @@ export function AdminReportsPage() {
 
 /** FR-31: applications per status, optionally only those created in a period. */
 function ApplicationsReport() {
+  const t = useT();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [report, setReport] = useState<ApplicationsByStatus | null>(null);
@@ -40,8 +43,8 @@ function ApplicationsReport() {
   return (
     <Stack>
       <Group align="flex-end">
-        <TextInput type="date" label="Created from" value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
-        <TextInput type="date" label="Created to" value={to} onChange={(e) => setTo(e.currentTarget.value)} />
+        <TextInput type="date" label={t.reports.createdFrom} value={from} onChange={(e) => setFrom(e.currentTarget.value)} />
+        <TextInput type="date" label={t.reports.createdTo} value={to} onChange={(e) => setTo(e.currentTarget.value)} />
       </Group>
       <ErrorAlert error={error} />
       {report && (
@@ -55,7 +58,7 @@ function ApplicationsReport() {
                 </Table.Tr>
               ))}
               <Table.Tr>
-                <Table.Td fw={600}>Total</Table.Td>
+                <Table.Td fw={600}>{t.common.total}</Table.Td>
                 <Table.Td ta="right" fw={600}>{report.total}</Table.Td>
               </Table.Tr>
             </Table.Tbody>
@@ -68,6 +71,7 @@ function ApplicationsReport() {
 
 /** FR-32: free and occupied places per dormitory. */
 function OccupancyReportView() {
+  const t = useT();
   const [report, setReport] = useState<OccupancyReport | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -76,7 +80,7 @@ function OccupancyReportView() {
   }, []);
 
   if (!report) return error ? <ErrorAlert error={error} /> : <Center p="xl"><Loader /></Center>;
-  const rows = [...report.dormitories.map((d) => ({ ...d, key: d.id })), { key: "total", name: "Total", ...report.totals }];
+  const rows = [...report.dormitories.map((d) => ({ ...d, key: d.id })), { key: "total", name: t.common.total, ...report.totals }];
 
   return (
     <Card withBorder padding={0}>
@@ -84,11 +88,11 @@ function OccupancyReportView() {
         <Table verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Dormitory</Table.Th>
-              <Table.Th ta="right">Places</Table.Th>
-              <Table.Th ta="right">Occupied</Table.Th>
-              <Table.Th ta="right">Free</Table.Th>
-              <Table.Th w={160}>Filled</Table.Th>
+              <Table.Th>{t.common.dormitory}</Table.Th>
+              <Table.Th ta="right">{t.common.places}</Table.Th>
+              <Table.Th ta="right">{t.common.occupied}</Table.Th>
+              <Table.Th ta="right">{t.common.free}</Table.Th>
+              <Table.Th w={160}>{t.reports.filled}</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -108,14 +112,17 @@ function OccupancyReportView() {
   );
 }
 
+const OTHER = "other";
+
 /** The floor a room is on, from its number: 305 is on floor 3, 1204 on floor 12. */
 function floorOf(room: Room): string {
   const digits = room.number.match(/^\d+/)?.[0] ?? "";
-  return digits.length >= 3 ? String(Math.floor(Number(digits) / 100)) : "Other";
+  return digits.length >= 3 ? String(Math.floor(Number(digits) / 100)) : OTHER;
 }
 
 /** One floor of a dormitory: every room, its beds and who sleeps in them. */
 function FloorPlanReport() {
+  const t = useT();
   const [dormitories, setDormitories] = useState<DormitorySummary[] | null>(null);
   const [dormitoryId, setDormitoryId] = useState<string | null>(null);
   const [dormitory, setDormitory] = useState<DormitoryDetail | null>(null);
@@ -144,9 +151,9 @@ function FloorPlanReport() {
 
   if (error) return <ErrorAlert error={error} />;
   if (!dormitories) return <Center p="xl"><Loader /></Center>;
-  if (dormitories.length === 0) return <Text c="dimmed">No dormitories yet.</Text>;
+  if (dormitories.length === 0) return <Text c="dimmed">{t.dormitories.none}</Text>;
 
-  const floors = dormitory ? [...new Set(dormitory.room_list.map(floorOf))].sort((a, b) => Number(a === "Other") - Number(b === "Other") || Number(a) - Number(b)) : [];
+  const floors = dormitory ? [...new Set(dormitory.room_list.map(floorOf))].sort((a, b) => Number(a === OTHER) - Number(b === OTHER) || Number(a) - Number(b)) : [];
   const shown = floor && floors.includes(floor) ? floor : floors[0];
   const rooms = (dormitory?.room_list ?? [])
     .filter((r) => floorOf(r) === shown)
@@ -156,7 +163,7 @@ function FloorPlanReport() {
     <Stack>
       <Group align="flex-end">
         <Select
-          label="Dormitory"
+          label={t.common.dormitory}
           data={dormitories.map((d) => ({ value: d.id, label: d.name }))}
           value={dormitoryId}
           onChange={setDormitoryId}
@@ -165,9 +172,9 @@ function FloorPlanReport() {
         />
         {floors.length > 0 && (
           <Stack gap={4}>
-            <Text size="sm" fw={500}>Floor</Text>
+            <Text size="sm" fw={500}>{t.reports.floor}</Text>
             <SegmentedControl
-              data={floors.map((f) => ({ value: f, label: f === "Other" ? f : `Floor ${f}` }))}
+              data={floors.map((f) => ({ value: f, label: f === OTHER ? t.reports.otherFloor : t.reports.floorN(f) }))}
               value={shown}
               onChange={setFloor}
             />
@@ -176,13 +183,13 @@ function FloorPlanReport() {
       </Group>
 
       {!dormitory && <Center p="xl"><Loader /></Center>}
-      {dormitory && rooms.length === 0 && <Text c="dimmed">This dormitory has no rooms yet.</Text>}
+      {dormitory && rooms.length === 0 && <Text c="dimmed">{t.reports.noRooms}</Text>}
       {rooms.length > 0 && (
         <>
           <Group gap="md">
-            <Legend color="green" label="Free" />
-            <Legend color="orange" label="Partly taken" />
-            <Legend color="red" label="Full" />
+            <Legend color="green" label={t.common.free} />
+            <Legend color="orange" label={t.reports.partlyTaken} />
+            <Legend color="red" label={t.reports.full} />
           </Group>
           <Paper withBorder p="md" radius="md">
             <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="sm">
@@ -198,6 +205,7 @@ function FloorPlanReport() {
 }
 
 function RoomTile({ room, residents }: { room: Room; residents: Placement[] }) {
+  const t = useT();
   const color = room.occupied === 0 ? "green" : room.free === 0 ? "red" : "orange";
   const freeBeds = Array.from({ length: Math.max(room.free, 0) });
 
@@ -214,7 +222,7 @@ function RoomTile({ room, residents }: { room: Room; residents: Placement[] }) {
           </Anchor>
         ))}
         {freeBeds.map((_, i) => (
-          <Text key={i} size="xs" c="dimmed">Free bed</Text>
+          <Text key={i} size="xs" c="dimmed">{t.reports.freeBed}</Text>
         ))}
       </Stack>
     </Card>
