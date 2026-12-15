@@ -6,13 +6,13 @@ The OCR microservice runs independently from the FastAPI monolith. Its setup, co
 
 ## Current Status
 
-The service implements `GET /health` and authenticated extraction at `POST /api/v1/ocr/process` for **`student_certificate`** and **`placement_order`**, with PDF/JPG/PNG input. Medical and optional document types remain excluded.
+The service implements `GET /health` and authenticated extraction at `POST /api/v1/ocr/process` for **`student_certificate`** and **`placement_order`**, and, read when the student asks, **`placement_form`** (`fullName`, `phone`, `permanentAddress`; FR-17) and **`address_registration`** (`city`, `addressLine`; FR-18), with PDF/JPG/PNG input. Medical documents remain excluded.
 
 Node.js invokes Python for valid requests, receives prepared PNG pages, and validates their metadata and decoded content. Each request has an isolated child process, bounded output, a processing deadline, and cancellation on client disconnect. No temporary files are written by the HTTP pipeline.
 
 GPT Vision schemas, prompts and semantic validators are selected independently per profile, with an explicitly selected mock mode. Successful requests return HTTP **200**: `completed` when all fields pass validation with no issues/warnings, or `partial` when manual attention is needed. Mock responses always carry `mock_result` and remain `partial`; they never represent actual recognition.
 
-The HTTP adapter passed local fixture tests and live-provider evaluation on synthetic documents for both profiles; see [EVALUATION.md](EVALUATION.md).
+The HTTP adapter passed local fixture tests and live-provider evaluation on synthetic documents for the certificate and placement order profiles; see [EVALUATION.md](EVALUATION.md). The placement form and address registration profiles are covered by fixture tests and were checked by hand on synthetic documents.
 
 The [API contract](OCR_API_CONTRACT.md) and [OpenAPI definition](openapi.json) describe the current service. See the [document profiles](DOCUMENT_PROFILES.md) for field rules and examples. The contract still needs confirmation from the team integrating the monolith.
 
@@ -127,7 +127,7 @@ For a live check, use synthetic files and compare the four returned fields to th
 
 **A valid format is not proof of correct recognition.** Even a `completed` result still requires user confirmation against the original in the main application; this service does not approve applications. Field problems are returned as HTTP 200 partial data, allowing manual entry without another AI request.
 
-See [DOCUMENT_PROFILES.md](DOCUMENT_PROFILES.md) for certificate rules and [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md) for order dates/identifiers. Optional-document semantics remain for later implementation. Structural provider-schema errors still return `provider_bad_response`; defensive raw-value tests do not relax that schema.
+See [DOCUMENT_PROFILES.md](DOCUMENT_PROFILES.md) for certificate rules and [PLACEMENT_ORDERS.md](PLACEMENT_ORDERS.md) for order dates/identifiers. Placement forms and address registrations use the shared rules in `src/validators/form-fields.js`: whitespace is tidied, phones need 7 to 15 digits, and lengths match the monolith's limits. Structural provider-schema errors still return `provider_bad_response`; defensive raw-value tests do not relax that schema.
 
 ### Placement Orders
 
@@ -396,7 +396,7 @@ Call `POST /api/v1/ocr/process` from the worker after the monolith has saved the
 | `student_certificate` | `fullName`, `facultyNumber`, `specialty`, `yearOfStudy` |
 | `placement_order` | `orderNumber`, `orderDate`, `dormitory`, `room` |
 
-Use the identifiers in the table exactly. If the monolith uses `student_status_certificate`, map it to `student_certificate` at the HTTP boundary. Keep numbers such as `facultyNumber` and `room` as strings to preserve leading zeros. Medical documents and optional document types should not be queued for OCR.
+Use the identifiers in the table exactly. If the monolith uses `student_status_certificate`, map it to `student_certificate` at the HTTP boundary. Keep numbers such as `facultyNumber` and `room` as strings to preserve leading zeros. Medical documents should not be queued for OCR; placement forms and address registrations are queued only when the student asks.
 
 Example worker call using an `httpx.AsyncClient` shared by the monolith:
 

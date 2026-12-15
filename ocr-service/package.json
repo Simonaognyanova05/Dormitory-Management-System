@@ -12,7 +12,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "check": "node scripts/check-syntax.js",
-    "test": "node --test tests/request-handling.test.js tests/python-preprocessor.test.js tests/ai-extraction.test.js tests/certificate-fields.test.js tests/evaluation.test.js tests/reliability.test.js tests/placement-order.test.js tests/api-contract.test.js",
+    "test": "node --test tests/request-handling.test.js tests/python-preprocessor.test.js tests/ai-extraction.test.js tests/certificate-fields.test.js tests/evaluation.test.js tests/reliability.test.js tests/placement-order.test.js tests/form-fields.test.js tests/api-contract.test.js",
     "test:python": "node --test tests/python-integration.test.js && npm run test:e2e",
     "test:e2e": "node --test tests/e2e.test.js",
     "verify": "node scripts/verify.js",

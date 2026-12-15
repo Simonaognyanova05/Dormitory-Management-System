@@ -23,11 +23,11 @@ function prepared() { return { status: 'prepared', pageCount: 1, pages: [{ pageN
 function config(env = {}) { return loadConfig({ SERVICE_TOKEN: 'order-service-token', OPENAI_API_KEY: 'test-key', OPENAI_MODEL: 'test-model', ...env }); }
 function context(settings) { return { deadlineAt: performance.now() + settings.limits.processingTimeoutMs }; }
 
-test('both enabled types have independent profiles and medical/optional types remain excluded', () => {
-  for (const type of ENABLED_DOCUMENT_TYPES) assert.equal(getDocumentProfile(type).fieldNames.length, 4);
+test('enabled types have independent profiles and medical/unknown types remain excluded', () => {
+  for (const type of ENABLED_DOCUMENT_TYPES) assert.ok(getDocumentProfile(type).fieldNames.length > 0);
   assert.deepEqual(getDocumentProfile('placement_order').fieldNames, ['orderNumber', 'orderDate', 'dormitory', 'room']);
   assert.notDeepEqual(getDocumentProfile('placement_order').fieldNames, getDocumentProfile('student_certificate').fieldNames);
-  for (const type of ['medical', 'placement_form', 'address_registration', '__proto__', null]) {
+  for (const type of ['medical', 'unknown', '__proto__', null]) {
     assert.throws(() => getDocumentProfile(type), (error) => error.code === 'unsupported_document_type');
   }
 });

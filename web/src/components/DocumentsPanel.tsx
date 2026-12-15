@@ -11,6 +11,7 @@ import {
   EXTRACTION_ERRORS,
   FIELD_LABELS,
   ISSUE_LABELS,
+  ON_REQUEST_TYPES,
   PROCESSING_LABELS,
   formatDate,
 } from "../labels";
@@ -155,7 +156,9 @@ function DocumentCard({
   const failure = EXTRACTION_ERRORS[document.extraction_error ?? ""];
   // A problem with the file itself (scanned, too large...): reading the same file again cannot help.
   const fileProblem = document.processing_status === "failed" && failure?.student !== undefined;
-  const canReadAgain = editable && AUTO_READ_TYPES.includes(document.doc_type) && !running && !fileProblem;
+  const readable = AUTO_READ_TYPES.includes(document.doc_type) || ON_REQUEST_TYPES.includes(document.doc_type);
+  const canReadAgain = editable && readable && !running && !fileProblem;
+  const neverRead = document.processing_status === "not_started" || document.processing_status === "not_applicable";
   const isLetter = document.doc_type === "motivational_letter";
   const isAdmin = useUser().role === "admin";
 
@@ -220,7 +223,7 @@ function DocumentCard({
         <Group mt="sm" gap="xs">
           {canReadAgain && (
             <Button size="xs" variant="default" loading={busy} onClick={() => act(() => api.startExtraction(document.id))}>
-              Read again
+              {neverRead ? "Fill in automatically" : "Read again"}
             </Button>
           )}
           <Button size="xs" variant="subtle" color="red" loading={busy} onClick={() => act(() => api.deleteDocument(document.id))}>

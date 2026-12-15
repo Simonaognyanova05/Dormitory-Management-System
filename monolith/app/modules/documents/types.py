@@ -17,10 +17,8 @@ class Extraction(StrEnum):
 EXTRACTION = {
     DocumentType.STUDENT_STATUS_CERTIFICATE: Extraction.REQUIRED,
     DocumentType.PLACEMENT_ORDER: Extraction.REQUIRED,
-    # Meant to be ON_REQUEST (FR-17, FR-18), but the OCR service does not support them yet
-    # (it answers 422 unsupported_document_type). Their values are entered by hand until then.
-    DocumentType.PLACEMENT_FORM: Extraction.NEVER,
-    DocumentType.ADDRESS_REGISTRATION: Extraction.NEVER,
+    DocumentType.PLACEMENT_FORM: Extraction.ON_REQUEST,  # FR-17
+    DocumentType.ADDRESS_REGISTRATION: Extraction.ON_REQUEST,  # FR-18
     DocumentType.MEDICAL: Extraction.NEVER,  # never leaves the monolith (FR-19)
     DocumentType.MOTIVATIONAL_LETTER: Extraction.REQUIRED,
 }

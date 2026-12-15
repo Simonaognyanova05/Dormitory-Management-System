@@ -71,6 +71,9 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
 /** Read automatically on upload: by OCR, or for the letter by the AI evaluation service. */
 export const AUTO_READ_TYPES: DocumentType[] = ["student_status_certificate", "placement_order", "motivational_letter"];
 
+/** Read by OCR only when the student asks (FR-17, FR-18), mirroring Extraction.ON_REQUEST. */
+export const ON_REQUEST_TYPES: DocumentType[] = ["placement_form", "address_registration"];
+
 export const ELIGIBILITY_LABELS: Record<string, { label: string; color: string }> = {
   all_conditions_indicated_as_met: { label: "All conditions met, according to the letter", color: "green" },
   not_eligible_according_to_letter: { label: "Not eligible, according to the letter", color: "red" },

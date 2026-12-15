@@ -138,9 +138,9 @@ test('validates opaque identifiers without changing them', async (t) => {
   assert.equal(app.calls.length, 2);
 });
 
-test('rejects medical, unknown, legacy and not-yet-enabled types before file decoding', async (t) => {
+test('rejects medical, unknown and legacy types before file decoding', async (t) => {
   const app = await startApp(t);
-  for (const documentType of ['medical', 'unknown', 'student_status_certificate', 'placement_form', 'address_registration']) {
+  for (const documentType of ['medical', 'unknown', 'student_status_certificate']) {
     await expectError(await app.post({ ...requestBody(), documentType, file: null }), 422, 'unsupported_document_type');
   }
   assert.equal(app.calls.length, 0);
