@@ -27,7 +27,7 @@ engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
     # Supabase's transaction pooler does not support prepared statements.
-    connect_args={"prepare_threshold": None, "sslmode": "require"},
+    connect_args={"prepare_threshold": None, "sslmode": settings.database_sslmode},
 )
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

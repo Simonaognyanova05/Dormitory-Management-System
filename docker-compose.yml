@@ -1,0 +1,83 @@
+# The whole system on one machine: docker compose up --build, then open http://localhost.
+#
+# Keys and tokens come from the services' own .env files (monolith/.env, ocr-service/.env,
+# ai-evaluation/.env). The values below replace the ones there that only fit local development:
+# addresses, paths and the database, which is a PostgreSQL container instead of Supabase.
+
+x-monolith: &monolith
+  build: ./monolith
+  env_file: ./monolith/.env
+  environment:
+    APP_ENV: production
+    DOCUMENTS_PATH: /data/documents
+    OCR_SERVICE_URL: http://ocr:3000
+    AI_EVALUATION_URL: http://ai-evaluation:8001
+    # Plain http on localhost. Set true when the site is served over HTTPS.
+    COOKIE_SECURE: "false"
+  volumes:
+    - documents:/data/documents
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: dorm
+      POSTGRES_USER: dorm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dorm}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dorm -d dorm"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # Brings the database schema up to date, then exits.
+  migrate:
+    <<: *monolith
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *monolith
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *monolith
+    command: ["python", "-m", "app.modules.documents.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  ocr:
+    build: ./ocr-service
+    env_file: ./ocr-service/.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      PYTHON_COMMAND: /opt/venv/bin/python
+    restart: unless-stopped
+
+  ai-evaluation:
+    build: ./ai-evaluation
+    env_file: ./ai-evaluation/.env
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  db:
+  documents:

@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
 
     database_url: str
+    database_sslmode: str = "require"  # Supabase; "disable" for the PostgreSQL container in Docker
 
     secret_key: str
     session_cookie_name: str = "session"
