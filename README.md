@@ -19,10 +19,8 @@ evaluation service (`POST /evaluate`).
 
 Each folder's README has the details. In short, in separate terminals:
 
-1. OCR service, in `ocr-service/`: see [Run Locally](ocr-service/README.md#run-locally)
-   (`AI_PROVIDER=mock` needs no AI key).
-2. AI evaluation service, in `ai-evaluation/`: see its [README](ai-evaluation/README.md)
-   (needs a `JEV_API_KEY`), started on port 8001.
+1. OCR service, in `ocr-service/`: see [Run Locally](ocr-service/README.md#run-locally).
+2. AI evaluation service, in `ai-evaluation/`: see its [README](ai-evaluation/README.md), started on port 8001.
 3. Monolith, in `monolith/`: `uvicorn app.main:app --reload`, and the document worker
    `python -m app.modules.documents.worker`. Use the same token in the monolith's
    `OCR_SERVICE_TOKEN` and the OCR service's `SERVICE_TOKEN`.
