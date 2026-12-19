@@ -21,7 +21,7 @@ PYTHON_COMMAND=.venv/Scripts/python.exe
 
 On Linux/macOS, use `python3 -m venv .venv`, `.venv/bin/python -m pip install -r python/requirements.txt`, and `PYTHON_COMMAND=.venv/bin/python`.
 
-Run `npm run check:python` from `ocr-service/` to verify the configured executable and libraries through the Node.js adapter. It prints metadata for a tiny synthetic PNG without calling OpenAI.
+Run `npm run test:python` from `ocr-service/` to check the Node.js-to-Python integration with synthetic files and no paid provider calls.
 
 Dependencies: PyMuPDF renders PDFs; Pillow decodes images and applies orientation metadata; OpenCV and NumPy provide bounded image analysis and transformations. Headless OpenCV has no desktop GUI requirement.
 

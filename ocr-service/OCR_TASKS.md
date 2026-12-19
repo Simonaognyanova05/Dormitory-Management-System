@@ -113,7 +113,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Enforce the processing deadline, terminate stalled processes, and cancel workers when an HTTP client disconnects.
 - [x] Keep production processing in memory with one isolated child per request; no temporary files need cleanup.
 
-**Deliverables:** [Python adapter](src/services/document-processing/python-preprocessor.js), [prepared-output validator](src/validators/prepared-document.js), pipeline wiring, and `npm run check:python`. Its lifecycle/concurrency tests cover simultaneous documents and live HTTP processing. Prepared images now continue to the vision client added in task 8.
+**Deliverables:** [Python adapter](src/services/document-processing/python-preprocessor.js), [prepared-output validator](src/validators/prepared-document.js), and pipeline wiring. The integration tests cover simultaneous documents and HTTP processing. Prepared images continue to the vision client added in task 8.
 
 **Done when:** an API request receives prepared images, and concurrent requests do not mix their files.
 
@@ -154,7 +154,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Extract at least 10 synthetic certificates through a real configured provider and save the initial report (15 in the mixed baseline).
 - [x] Review observed mismatches and timing results and rerun after targeted prompt changes.
 
-**Deliverables:** [EVALUATION.md](EVALUATION.md), [benchmark generator](python/generate_benchmark_dataset.py), [manifest schema](examples/benchmark-manifest.schema.json), and `npm run evaluate`. Certificate accuracy went from **55/60** to **59/60** on the same 15-document subset with the real provider.
+**Deliverables:** [EVALUATION.md](EVALUATION.md), [benchmark generator](python/generate_benchmark_dataset.py), and [manifest schema](examples/benchmark-manifest.schema.json). Certificate accuracy went from **55/60** to **59/60** on the same 15-document subset with the real provider. The report identifies the Git revision used to run the benchmark.
 
 **Done when:** initial measurements are available and the errors requiring improvement are identified.
 
@@ -169,7 +169,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Return safe fixed error messages and sanitized numeric retry metadata without provider bodies, image data or credentials.
 - [x] Verify stateless API recovery with unchanged caller-owned bytes/document ID, and document source-retention/manual-entry responsibilities.
 
-**Deliverables:** [RELIABILITY.md](RELIABILITY.md), explicit AI deadline/cancellation races and body cleanup, retry-hint handling, faster stalled-input termination, phase-boundary checks and reliability tests. The evaluation runner also stops on an explicit provider cooldown. The main application developer owns monolith and manual-entry acceptance checks.
+**Deliverables:** [RELIABILITY.md](RELIABILITY.md), explicit AI deadline/cancellation races and body cleanup, retry-hint handling, faster stalled-input termination, phase-boundary checks and reliability tests. The main application developer owns monolith and manual-entry acceptance checks.
 
 **Done when:** failures leave no stalled processes or temporary files and produce predictable API responses.
 
@@ -198,7 +198,7 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Provider and Python errors, bounded retries, and cleanup after failure.
 - [x] Concurrent requests without mixed results.
 
-**Verification:** `npm run verify` passed: 104 Node.js regression/contract tests, 5 Python integration tests, 7 full HTTP pipeline tests, and 26 standalone Python tests. The full pipeline uses real Python and a local HTTP provider fixture. See [TESTING.md](TESTING.md) for the coverage matrix. Live recognition quality and the main application workflow are separate checks.
+**Verification:** The regression, integration, and Python suites passed at this stage. The full pipeline uses real Python and a local HTTP provider fixture. See [TESTING.md](TESTING.md) for the current commands and coverage matrix.
 
 **Done when:** tests verify expected responses, rather than only whether the service starts.
 
@@ -240,9 +240,9 @@ My service receives a document from the monolith, prepares it, extracts its fiel
 - [x] Document runtime versions, dependencies, configuration, and clean startup in [README.md](README.md); provide `.env.example` without credentials.
 - [x] Document supported types, fields, limits, statuses, and errors in [OCR_API_CONTRACT.md](OCR_API_CONTRACT.md) and [openapi.json](openapi.json).
 - [x] Document internal access and HTTPS deployment guidance in [DEMO.md](DEMO.md); the main application developer owns deployed configuration.
-- [x] Provide synthetic demo files and a Postman collection generator for certificate, placement order, partial result, and rejected request scenarios.
+- [x] Provide synthetic demo files and [Postman instructions](DEMO.md) for certificate, placement order, partial result, and rejected request scenarios.
 - [x] Include the live accuracy/timing report, known limitations, and reproduction commands in [EVALUATION.md](EVALUATION.md).
-- [x] Install dependencies in a clean checkout, start the service in mock mode, run `npm run verify`, and replay all six demo requests against it.
+- [x] Install dependencies in a clean checkout, start the service in mock mode, run the automated tests, and replay the demo requests against it.
 - [x] Prepare the title, summary, review points, and compare link for a PR to `dev` in [DEMO.md](DEMO.md).
 
 **Handoff status:** the local release materials are ready. Commit and push them before opening the PR so the remote compare view includes the final demo and setup files.

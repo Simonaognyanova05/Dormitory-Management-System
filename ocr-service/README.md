@@ -34,7 +34,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 Keep an existing `.env` instead of copying over it. In `.env`, set `PYTHON_COMMAND=.venv/Scripts/python.exe` on Windows and choose a nonempty `SERVICE_TOKEN`. On Linux/macOS, first enter `ocr-service/` and run `npm ci`; then use `python3 -m venv .venv`, `.venv/bin/python -m pip install -r python/requirements.txt`, `cp .env.example .env` on first setup, and `PYTHON_COMMAND=.venv/bin/python`.
 
-Run `npm run check:python`, then `npm start`. The default address is **http://127.0.0.1:3000**. Stop the process with `Ctrl+C`; use `npm run dev` for automatic restarts while editing JavaScript. For the importable Postman walkthrough and handoff, see [DEMO.md](DEMO.md).
+Run `npm start`. The default address is **http://127.0.0.1:3000**. Stop the process with `Ctrl+C`; use `npm run dev` for automatic restarts while editing JavaScript. For the Postman walkthrough, see [DEMO.md](DEMO.md).
 
 ### Test with Postman
 
@@ -169,13 +169,7 @@ python -m venv .venv
 
 After setup, set `PYTHON_COMMAND=.venv/Scripts/python.exe` in `.env` on Windows, or `PYTHON_COMMAND=.venv/bin/python` on Linux/macOS. Relative paths resolve from `ocr-service/` and are passed as one executable, even if the path contains spaces. Restart the server after changing it. See [python/README.md](python/README.md) for standalone usage.
 
-Verify Node.js → Python independently of the HTTP service:
-
-```powershell
-npm run check:python
-```
-
-This sends the synthetic 1×1 PNG to the actual Python process and prints page dimensions/transforms without image data. It requires neither a service token nor a GPT key. The check uses the same `PYTHON_COMMAND` configuration as production.
+Run `npm run test:python` to check that Node.js can invoke the configured Python interpreter and process test documents without paid provider calls.
 
 Try preprocessing without real documents:
 
@@ -225,7 +219,7 @@ Request/file/page/pixel limits are enforced during admission and passed to Pytho
 
 AI deadlines/cancellation also bound replacement transports that ignore abort signals; late responses and active body readers are discarded/cancelled. The pipeline rechecks its budget before starting each stage. Input-pipe failures stop stalled Python workers after a short structured-error grace.
 
-Valid provider `Retry-After` hints are honored when they fit the budget, or returned as `error.details.retryAfterSeconds` and an HTTP `Retry-After` header when a retryable error is returned. There are still at most two provider attempts per service request. The worker in the monolith must additionally bound its own retries and retain the original for manual entry. The evaluation CLI stops a batch on an explicit positive provider cooldown.
+Valid provider `Retry-After` hints are honored when they fit the budget, or returned as `error.details.retryAfterSeconds` and an HTTP `Retry-After` header when a retryable error is returned. There are still at most two provider attempts per service request. The worker in the monolith must additionally bound its own retries and retain the original for manual entry.
 
 See **[RELIABILITY.md](RELIABILITY.md)** for the failure matrix, budgets, retry scheduling and integration responsibilities. Real persisted-file/manual-entry verification needs the monolith/frontend and remains pending; the stateless microservice recovery contract is tested.
 
@@ -235,39 +229,17 @@ See **[RELIABILITY.md](RELIABILITY.md)** for the failure matrix, budgets, retry 
 | --- | --- |
 | `npm start` | Start the HTTP service |
 | `npm run dev` | Start with Node.js watch mode |
-| `npm run check` | Check the JavaScript modules for syntax errors |
 | `npm test` | Run admission, child-process and AI client tests with local/injected provider responses; no paid AI calls |
 | `npm run test:python` | Run real Python integration tests, including the HTTP pipeline with explicit mock extraction |
-| `npm run check:python` | Check the configured Python process and print a safe preparation summary |
-| `npm run verify` | Run all automated checks, including the full HTTP pipeline with a local provider fixture |
 | `npm run test:e2e` | Run only the full HTTP pipeline tests for both profiles |
-| `npm run evaluate -- --dataset <file> --validate-only` | Validate a 10+ document dataset without provider calls |
-| `npm run evaluate -- --dataset <file> --output-dir <new folder>` | Measure real-provider extraction and write JSON/Markdown reports |
 
-For `test:python`, configure Python in `.env` or `PYTHON_COMMAND`; if neither is set, the tests detect a local `.venv` before falling back to `python`. Production and `check:python` use the configured command directly.
+For `test:python`, configure Python in `.env` or `PYTHON_COMMAND`; if neither is set, the tests detect a local `.venv` before falling back to `python`. Production uses the configured command directly.
 
 See [TESTING.md](TESTING.md) for setup and the scenario coverage matrix.
 
-### Early Accuracy and Timing Evaluation
+### OCR Accuracy and Timing
 
-Generate 12 distinct Bulgarian synthetic certificates and their known field values:
-
-```powershell
-.\.venv\Scripts\python.exe python/generate_benchmark_dataset.py
-npm run evaluate -- --dataset tmp/benchmark-certificates/dataset.json --validate-only
-```
-
-The corpus has clean/tilted/faded/noisy/reduced-resolution/EXIF image variants, text/scanned/two-page PDFs, and genuine missing-field controls. Validation checks all files and annotations without AI calls.
-
-After configuring a real model/key, run:
-
-```powershell
-npm run evaluate -- --dataset tmp/benchmark-certificates/dataset.json --output-dir tmp/early-evaluation-001
-```
-
-This uses the actual admission/Python/AI/field-validation code sequentially and can incur provider charges. Mock mode/results are rejected for measurement. Reports compare returned values with ground truth and record per-field errors, preprocessing/AI/validation/overall times, median/p95, failures and coverage. A completed extraction is not automatically a correct value match.
-
-For the mixed benchmark, generate with `python/generate_benchmark_dataset.py --mixed` and use `tmp/benchmark-mixed/dataset.json`. The recorded live run matched **118/120 fields**, with **30/30** synthetic documents processed within 15 seconds. See [EVALUATION.md](EVALUATION.md) for per-type results, reproducible commands, and timing boundaries.
+The recorded live run matched **118/120 fields**, with **30/30** synthetic documents processed within 15 seconds. See [EVALUATION.md](EVALUATION.md) for per-type results, the scoring rules, and the earlier Git revision containing the benchmark tool.
 
 ### Project Structure
 
@@ -283,11 +255,6 @@ src/
   services/document-processing/ # Python → AI orchestration and shared deadline
   services/ai/                 # GPT client, strict schema, mock and response mapping
   validators/                  # Request/file/PNG/model-shape and per-profile field checks
-  evaluation/                 # Dataset validation, scoring and measurement reports
-scripts/
-  check-python.js              # Actual Node.js → Python smoke check
-  evaluate.js                  # Validation-only or real-provider evaluation CLI
-  check-syntax.js              # Syntax checks for all Node.js source/tests
 python/
   requirements.txt             # PyMuPDF, OpenCV headless, Pillow, NumPy
   preprocessing.py             # In-memory rendering and image preparation
@@ -307,7 +274,6 @@ tests/
   reliability.test.js          # Cooldowns, independent deadlines, cleanup and recovery
   certificate-fields.test.js   # Golden certificate cases and semantic/Unicode/status checks
   placement-order.test.js      # Order profile/schema/date/status and HTTP checks
-  evaluation.test.js           # Scoring, failure coverage, CLI reports and timing checks
   fixtures/encrypted-pdf.json   # Synthetic password-protected PDF
 ```
 

@@ -98,7 +98,7 @@ The public response includes **`mock_result`**, `status: "partial"`, `requiresMa
 
 **Live checks:** the filled certificate smoke sample matched all four expected values, and the blank version returned four nulls. The [mixed synthetic benchmark](../../../EVALUATION.md) matched 118/120 slots on the tuned run.
 
-The [early evaluator](../../../EVALUATION.md) now provides a 12-document Bulgarian corpus, fixed comparison rules and stage timing reports for that follow-up. It requires real mode and rejects `mock_result`; local provider fixtures test the evaluator only, not recognition quality.
+The [benchmark report](../../../EVALUATION.md) records the corpus, scoring rules, and timings from the live runs.
 
 Provider references:
 

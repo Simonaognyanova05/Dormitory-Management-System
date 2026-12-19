@@ -6,17 +6,18 @@ Run all checks from `ocr-service/`:
 npm ci
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r python/requirements.txt
-npm run verify
+npm test
+npm run test:python
+.\.venv\Scripts\python.exe -m unittest discover -s python/tests -v
 ```
 
-The runner uses `PYTHON_COMMAND` from the environment or `.env`, then the local `.venv` if available, then `python`. On Linux/macOS, use `python3 -m venv .venv` and `.venv/bin/python -m pip install -r python/requirements.txt`. Tests use generated documents and local fixtures; no GPT key or separately running server is required.
+The Node.js integration tests use `PYTHON_COMMAND` from the environment or `.env`, then the local `.venv` if available, then `python`. On Linux/macOS, use `python3 -m venv .venv` and `.venv/bin/python` in the Python commands above. Tests use generated documents and local fixtures; no GPT key or separately running server is required.
 
 | Command | Scope |
 | --- | --- |
 | `npm test` | Node.js regressions and OpenAPI example validation, without Python |
 | `npm run test:python` | Python integration and full HTTP pipeline |
 | `npm run test:e2e` | Full HTTP pipeline only |
-| `npm run verify` | JavaScript syntax, all Node.js suites above, and standalone Python tests |
 
 ## Task 13 Coverage
 

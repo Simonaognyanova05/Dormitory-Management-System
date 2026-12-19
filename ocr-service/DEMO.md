@@ -4,19 +4,18 @@
 
 Follow the [clean setup in README](README.md#run-locally). Set `SERVICE_TOKEN` to a nonempty value in `.env`, use the Python executable from your virtual environment, and run `npm start`. Leave `AI_PROVIDER=mock` for the offline rehearsal. For live OCR, set `AI_PROVIDER=openai`, `OPENAI_API_KEY` and a compatible `OPENAI_MODEL`, then restart the server.
 
-## Generate and import the collection
+## Prepare requests in Postman
 
 With `ocr-service/` as your working directory in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe python/generate_benchmark_dataset.py
 .\.venv\Scripts\python.exe python/generate_order_demo.py
-node scripts/generate-postman-demo.js
 ```
 
-If the generated sample folders already exist, reuse them and run only the Node command. On Linux/macOS, substitute `.venv/bin/python` above. Import `tmp/dormitory-ocr-demo.postman_collection.json` in Postman. The synthetic files are embedded in the requests, so Postman does not need access to the local source files after import. Generated artifacts are ignored by Git.
+If the sample folders already exist, reuse them. On Linux/macOS, substitute `.venv/bin/python` above. Use `tmp/benchmark-certificates/cert-001.png`, `tmp/order-demo/placement-order.pdf`, and the certificate with `quality: "missing_specialty"` in `tmp/benchmark-certificates/dataset.json`.
 
-Set the collection's local `serviceToken` variable to the same value as `SERVICE_TOKEN` and keep `baseUrl` at `http://127.0.0.1:3000` unless you deliberately chose another port. Set `demoProvider` to match the server (`mock` or `openai`). The OpenAI key stays in the server configuration; Postman sends only the service token.
+Import [openapi.json](openapi.json) or create a request manually using the [API contract](OCR_API_CONTRACT.md#6-testing-with-postman). Set `X-Service-Token` to the server's `SERVICE_TOKEN` and use `http://127.0.0.1:3000` unless you configured a different port. Replace the sample Base64 with the contents of the chosen demo file as shown in the contract.
 
 ## Suggested walkthrough
 
@@ -41,5 +40,5 @@ Use the [API contract](OCR_API_CONTRACT.md) and [OpenAPI spec](openapi.json) for
 - **Head:** `ocr-microservice`
 - **Title:** `Add dormitory OCR microservice for certificates and placement orders`
 - **Summary:** Express API with authenticated document intake, Python preprocessing, GPT Vision extraction, profile validation and local mock/demo mode.
-- **Verification:** `npm run verify` from a clean checkout, six collection requests replayed against the local mock service, and the synthetic live benchmark in [EVALUATION.md](EVALUATION.md).
+- **Verification:** [automated tests](TESTING.md), the local HTTP walkthrough above, and the synthetic live benchmark in [EVALUATION.md](EVALUATION.md).
 - **Review point:** confirm the internal endpoint and deployment configuration with the integration owner. The [compare view](https://github.com/Simonaognyanova05/Dormitory-Management-System/compare/dev...ocr-microservice?expand=1) reflects the pushed branch.
