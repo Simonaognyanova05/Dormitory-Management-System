@@ -61,7 +61,6 @@ The HTTP response also has `Retry-After: 120`. The monolith's worker must respec
 
 Repeated HTTP requests with the same document ID are independent and may incur new provider calls. For example, one original worker job plus two external retries can produce up to six provider calls when each service request uses its internal retry. The monolith controls duplicate active jobs and external scheduling; this service is stateless.
 
-The evaluation CLI also respects cooldowns: if a final retryable error requests a positive delay, it stops the batch with `provider_retry_after`, records the delay and leaves remaining documents unattempted. It does not immediately send a different document to the same rate-limited provider.
 
 ## 4. Retaining Originals and Manual Entry
 
@@ -99,7 +98,6 @@ Relevant suites:
 - [reliability.test.js](tests/reliability.test.js): retry hints, too-long backoff, cancellation during backoff/AI, signal-ignoring transports, late-response disposal, stalled body readers, phase-boundary deadlines, source-preserving recovery, safe HTTP errors and no semantic retries.
 - [python-preprocessor.test.js](tests/python-preprocessor.test.js): worker startup/protocol/stream failures, limits, cancellation and termination. Input-pipe failure is fault-injected portably on a real owned subprocess rather than assuming OS pipe-buffer behavior.
 - [ai-extraction.test.js](tests/ai-extraction.test.js): HTTP status mapping, malformed output, refusals, provider timeouts, schema checks and safe field responses.
-- [evaluation.test.js](tests/evaluation.test.js): interrupted/configuration-aborted reports, cooldown stopping and unchanged scoring denominators.
 - [python-integration.test.js](tests/python-integration.test.js): actual Python processes, concurrent inputs, page order and the HTTP pipeline with explicit mock extraction.
 
 These tests do not demonstrate recognition accuracy or deployment-level monolith integration. Real-provider measurements from task 10 remain separate and pending configured credentials/model.

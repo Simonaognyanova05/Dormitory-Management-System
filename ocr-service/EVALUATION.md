@@ -1,6 +1,6 @@
 # Early OCR Accuracy and Timing Check
 
-The evaluator supports both `student_certificate` and `placement_order` and runs the actual admission → Python → AI → field-validation pipeline. It writes JSON and Markdown reports with overall, per-type and per-field outcomes.
+This report records measurements for `student_certificate` and `placement_order` through the admission, Python, AI, and field-validation pipeline. The benchmark tool used for these runs is available in Git at commit `adad480`; it is not part of the current service checkout.
 
 ## Live results — 3 December 2026
 
@@ -49,7 +49,9 @@ Each document has known values, including leading-zero identifiers. The mixed co
 
 The generator does not overwrite existing files. To generate another mixed set, use `--mixed --output-dir tmp/benchmark-mixed-2`. For before-and-after comparisons, reuse the original files: regenerated PDFs can have different hashes even when the visible content is the same.
 
-## 2. Validate Without Any Provider Calls
+## 2. Reproduce the benchmark from the earlier revision
+
+Run the following benchmark commands in `ocr-service/` in a separate checkout of `adad480`. The current checkout does not provide the benchmark command. Install the dependencies and generate the corpus in that checkout first.
 
 ```powershell
 npm run evaluate -- --dataset tmp/benchmark-mixed/dataset.json --validate-only
@@ -161,4 +163,4 @@ npm run test:python
 .\.venv\Scripts\python.exe -m unittest discover -s python/tests -v
 ```
 
-These verify scoring, failure denominators, reports, timing observation, mock rejection, generator text/annotations and runtime integration using synthetic/local fixtures. They make no paid AI calls.
+These are the current service and generator tests. They use synthetic inputs and make no paid AI calls. The benchmark-specific tests are available in the earlier revision above.
